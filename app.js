@@ -984,7 +984,7 @@ menu.querySelectorAll('a').forEach((a) =>
 (function stars() {
   const inner = document.getElementById('stars-inner');
   if (!inner) return;
-  const RATIO = 3304 / 760;      // the strip tile's own proportions
+  const RATIO = 1454 / 760;      // the strip tile's own proportions
   let tile = 0, last = -1;
   function measure() {
     tile = inner.clientWidth * RATIO;
