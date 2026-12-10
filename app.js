@@ -1,0 +1,710 @@
+/* A scrollable technical document, drawn rather than laid out.
+   Space and industrial: real nebula colour in the sky, ink on black below it. */
+
+const INK = '#e9ecf2';
+const hair = (a) => `rgba(233,236,242,${a})`;
+
+/* ------------------------------------------------------------------ sky */
+(function sky() {
+  const c = document.getElementById('sky');
+  const ctx = c.getContext('2d');
+  let w = 0, h = 0, dpr = 1, stars = [];
+
+  // James Webb palettes: the Pillars of Creation mapping (teal sulphur, gold
+  // hydrogen, rust dust), Carina's blue-white core, and the Crab's amber.
+  const CLOUDS = [
+    { x: 0.18, y: 0.30, r: 0.62, c: [28, 96, 92], a: 0.30 },
+    { x: 0.34, y: 0.42, r: 0.44, c: [186, 128, 52], a: 0.22 },
+    { x: 0.10, y: 0.62, r: 0.40, c: [124, 52, 40], a: 0.18 },
+    { x: 0.78, y: 0.22, r: 0.52, c: [92, 122, 186], a: 0.20 },
+    { x: 0.66, y: 0.74, r: 0.46, c: [150, 84, 58], a: 0.14 },
+    { x: 0.92, y: 0.58, r: 0.34, c: [58, 96, 132], a: 0.16 },
+  ];
+
+  function seed() {
+    stars = [];
+    const n = Math.round((w * h) / 5200);
+    for (let i = 0; i < n; i++) {
+      const big = Math.random() < 0.035;
+      stars.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: big ? 1.5 + Math.random() * 1.1 : 0.4 + Math.random() * 0.7,
+        a: big ? 0.75 : 0.18 + Math.random() * 0.5,
+        tint: Math.random() < 0.2 ? [255, 226, 196] : Math.random() < 0.4 ? [206, 222, 255] : [236, 240, 248],
+        glint: Math.random() < 0.06,
+      });
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#04050a';
+    ctx.fillRect(0, 0, w, h);
+
+    const par = Math.min(1, window.scrollY / (h * 3));
+    for (const cl of CLOUDS) {
+      const cx = cl.x * w, cy = (cl.y - par * 0.05) * h, r = cl.r * Math.min(w, h) * 1.5;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(${cl.c[0]},${cl.c[1]},${cl.c[2]},${cl.a})`);
+      g.addColorStop(0.45, `rgba(${cl.c[0]},${cl.c[1]},${cl.c[2]},${cl.a * 0.34})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // dust lanes: a few dark bands so the colour has structure, not a wash
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 5; i++) {
+      const y = h * (0.18 + i * 0.17) - par * h * 0.04 * (i + 1);
+      const g = ctx.createLinearGradient(0, y - 60, 0, y + 60);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.5, 'rgba(0,0,0,0.30)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 60, w, 120);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    for (const s of stars) {
+      const y = s.y - par * 14;
+      ctx.fillStyle = `rgba(${s.tint[0]},${s.tint[1]},${s.tint[2]},${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (s.glint) {
+        ctx.strokeStyle = `rgba(${s.tint[0]},${s.tint[1]},${s.tint[2]},${s.a * 0.5})`;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(s.x - 6, y); ctx.lineTo(s.x + 6, y);
+        ctx.moveTo(s.x, y - 6); ctx.lineTo(s.x, y + 6);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    seed();
+    draw();
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true });
+  resize();
+})();
+
+/* ------------------------------------------------------------------ plates */
+function plate(canvas, drawFn, regions, onPick) {
+  const ctx = canvas.getContext('2d');
+  const ratio = 0.56;
+  let W = 0, H = 0, dpr = 1;
+
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = canvas.clientWidth;
+    H = Math.round(W * ratio);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawFn(ctx, W, H);
+  }
+
+  canvas.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    let best = null, bestD = Infinity;
+    for (const g of regions(W, H)) {
+      const cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+      const inside = x >= g.x - 8 && x <= g.x + g.w + 8 && y >= g.y - 8 && y <= g.y + g.h + 8;
+      const d = Math.hypot(x - cx, y - cy);
+      if (inside && d < bestD) { best = g; bestD = d; }
+    }
+    if (best) onPick(best.id);
+  });
+
+  window.addEventListener('resize', size);
+  requestAnimationFrame(size);
+}
+
+/* ------------------------------------------------------------------ AIMC */
+const AIMC = {
+  array: {
+    t: 'The memristor crossbar',
+    b: 'A crossbar of memristors: each crossing holds a conductance, inputs arrive along the rows, and the currents sum down the columns. That sum is the multiply-accumulate, done in the wire.',
+    mine: 'Simulated the array and its accuracy limits',
+  },
+  adc: {
+    t: 'ADC: digital in, analog onto the rows',
+    b: 'The crossbar wants analog. The ADC block takes the digital activations, converts them to voltages and drives the row lines, which is where the array stops being a normal digital block.',
+    mine: 'Built the front end around the array',
+  },
+  dac: {
+    t: 'DAC: column currents back to numbers',
+    b: 'The columns hand back summed currents. The DAC block turns that back into a digital result so the rest of the pipeline can read it, and its resolution sets how much of the array accuracy survives the trip.',
+    mine: 'Modelled the read path and its resolution limit',
+  },
+  cell: {
+    t: 'One cell, in section',
+    b: 'Each cell is a metal-insulator-metal stack whose conductance is the weight. Programming moves oxygen vacancies through the oxide; reading is a small bias that does not move them.',
+    mine: 'The device model the simulation runs on',
+  },
+  model: {
+    t: 'Modelled before fab',
+    b: 'The array is simulated with AIHWKIT: a multiply-accumulate instruction set run on nn.Linear-style calculations, with accuracy modelled against SNR and component sensitivity. That model is what the GDS-II for prototype fabrication gets drawn from.',
+    mine: 'AIHWKIT simulation, GDS-II for the prototype',
+  },
+};
+
+function drawAimc(ctx, W, H) {
+  ctx.fillStyle = '#05070c';
+  ctx.fillRect(0, 0, W, H);
+
+  const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
+  const cols = 12, rows = 8;
+  const cw = (right - left) / cols, ch = (bot - top) / rows;
+
+  // row drivers (ADC)
+  for (let r = 0; r < rows; r++) {
+    const y = top + r * ch + ch / 2;
+    ctx.strokeStyle = hair(0.22);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left - W * 0.10, y);
+    ctx.lineTo(left, y);
+    ctx.stroke();
+    ctx.fillStyle = '#0b0f16';
+    ctx.strokeStyle = hair(0.3);
+    ctx.beginPath();
+    ctx.rect(left - W * 0.115, y - ch * 0.3, W * 0.026, ch * 0.6);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(W * 0.055, top + (bot - top) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = hair(0.5);
+  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ROW DRIVERS  ·  ADC  ·  ACTIVATIONS IN', 0, 0);
+  ctx.restore();
+
+  // columns + sense amps (DAC)
+  for (let cI = 0; cI < cols; cI++) {
+    const x = left + cI * cw + cw / 2;
+    ctx.strokeStyle = hair(0.2);
+    ctx.beginPath();
+    ctx.moveTo(x, bot);
+    ctx.lineTo(x, bot + H * 0.08);
+    ctx.stroke();
+    ctx.fillStyle = '#0b0f16';
+    ctx.strokeStyle = hair(0.3);
+    ctx.beginPath();
+    ctx.rect(x - cw * 0.3, bot + H * 0.08, cw * 0.6, H * 0.055);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = hair(0.5);
+  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SENSE AMPS  ·  DAC  ·  COLUMN CURRENTS OUT', (left + right) / 2, bot + H * 0.175);
+
+  // the array: conductance dots, denser = higher weight
+  for (let r = 0; r < rows; r++) {
+    for (let cI = 0; cI < cols; cI++) {
+      const x = left + cI * cw + cw / 2;
+      const y = top + r * ch + ch / 2;
+      const g = (Math.sin(r * 1.7 + cI * 0.9) + Math.cos(cI * 0.6 - r * 0.4) + 2) / 4;
+      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.62})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.1 + g * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = hair(0.1);
+  ctx.strokeRect(left, top, right - left, bot - top);
+
+  // a single cell, magnified, to the right
+  const mx = W * 0.82, my = H * 0.30, mw = W * 0.13, mh = H * 0.34;
+  ctx.strokeStyle = hair(0.24);
+  ctx.beginPath();
+  ctx.moveTo(right, top + ch);
+  ctx.lineTo(mx, my);
+  ctx.stroke();
+  const layers = ['TiN', 'HfO2', 'TiN', 'Pt'];
+  for (let i = 0; i < layers.length; i++) {
+    const y = my + (mh / layers.length) * i;
+    ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.16)' : 'rgba(233,236,242,0.06)';
+    ctx.fillRect(mx, y, mw, mh / layers.length - 2);
+    ctx.strokeStyle = hair(0.2);
+    ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 2);
+    ctx.fillStyle = hair(0.44);
+    ctx.font = '500 8px "GT America", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(layers[i], mx + mw + 6, y + mh / layers.length * 0.62);
+  }
+  // I-V of the device
+  const gx = mx, gy = H * 0.72, gw = mw, gh = H * 0.16;
+  ctx.strokeStyle = hair(0.18);
+  ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh); ctx.stroke();
+  ctx.strokeStyle = hair(0.5);
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    const x = gx + u * gw;
+    const y = gy + gh - (Math.tanh((u - 0.5) * 3.4) * 0.5 + 0.5) * gh;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = hair(0.34);
+  ctx.font = '500 8px "GT America", system-ui, sans-serif';
+  ctx.fillText('I-V, one device', gx, gy - 6);
+
+  // annotations
+  ctx.fillStyle = hair(0.34);
+  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('32 × 16 CROSSBAR', right, top - 10);
+  ctx.textAlign = 'left';
+  ctx.fillText('ONE CELL', mx, my - 10);
+}
+
+/* ------------------------------------------------------------------ HV pack */
+const HV = {
+  pack: {
+    t: 'The 600 V pack for the VTOL drone',
+    b: 'The pack on the rig is the 600 V system for a UAV glider with vertical take-off and landing. High-discharge VTOL loads leave almost no margin before thermal runaway, so the test campaign is the design work.',
+    mine: 'Test and charging scripts, pack-level validation',
+  },
+  cdc: {
+    t: 'CDC: the charge/discharge cycle scripts',
+    b: 'The charge/discharge cycle scripts were mine. When a profile failed or a thermal boundary came up, the loop was to change the script, refine the parameters and run the cycles again until the data matched the hardware.',
+    mine: 'Wrote the CDC scripts; the trace below is the shape they run',
+  },
+  bms: {
+    t: 'foxBMS, in Embedded C',
+    b: 'I customised foxBMS firmware in Embedded C: state variables, voltage balancing and thermal management, on aluminium and CFRP casings with active and passive thermals.',
+    mine: 'Firmware customisation, balancing and thermal limits',
+  },
+  balancer: {
+    t: 'The shared-inductor balancer',
+    b: 'A grid-scale inverter battery with an active balancer on its own PCB. One inductor is time-shared between the cells: it takes charge from the higher cell, then hands it to the lower one, so the pack levels without burning the difference as heat. Two switch pairs steer it, and the current path alternates left to right.',
+    mine: 'Balancer behaviour and the test profile around it',
+  },
+  safety: {
+    t: 'Contactors, precharge, fuse, shunt',
+    b: 'The high-voltage path closes through a precharge resistor before the main contactor, so the inverter capacitance charges without a current step. A fuse and a shunt sit in the same path, and isolation is measured across the whole pack.',
+    mine: 'Isolation and TRTP testing against SAE and ISA',
+  },
+};
+
+function drawHV(ctx, W, H) {
+  ctx.fillStyle = '#05070c';
+  ctx.fillRect(0, 0, W, H);
+
+  const mono = '500 9px "GT America", system-ui, sans-serif';
+  const label = (s, x, y, a = 0.44, align = 'left') => {
+    ctx.fillStyle = hair(a);
+    ctx.font = mono;
+    ctx.textAlign = align;
+    ctx.fillText(s, x, y);
+  };
+
+  // modules
+  const modY = H * 0.16, modH = H * 0.20;
+  const modW = W * 0.155;
+  for (let m = 0; m < 4; m++) {
+    const x = W * 0.06 + m * (modW + W * 0.022);
+    ctx.fillStyle = 'rgba(233,236,242,0.045)';
+    ctx.fillRect(x, modY, modW, modH);
+    ctx.strokeStyle = hair(0.26);
+    ctx.strokeRect(x + 0.5, modY + 0.5, modW - 1, modH - 1);
+    for (let gI = 0; gI < 6; gI++) {
+      const gx = x + modW * (0.12 + gI * 0.14);
+      ctx.fillStyle = 'rgba(233,236,242,0.10)';
+      ctx.fillRect(gx, modY + modH * 0.22, modW * 0.09, modH * 0.5);
+    }
+    label(`MODULE ${m + 1}`, x + 4, modY - 7, 0.34);
+    label('12s', x + modW - 4, modY - 7, 0.24, 'right');
+  }
+
+  // series bus across the top
+  const busY = modY - H * 0.05;
+  ctx.strokeStyle = hair(0.34);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.06, busY);
+  ctx.lineTo(W * 0.06 + 4 * modW + 3 * W * 0.022, busY);
+  ctx.stroke();
+  label('HV+ 600 V DC', W * 0.06, busY - 8, 0.5);
+
+  // right hand chain: fuse, contactor, precharge, shunt
+  const cx = W * 0.74;
+  const items = [['FUSE', 0], ['K1 MAIN', 1], ['R PRE', 2], ['K2 PRE', 3], ['SHUNT', 4]];
+  items.forEach(([name, i]) => {
+    const y = H * 0.16 + i * H * 0.115;
+    ctx.fillStyle = '#0a0d13';
+    ctx.strokeStyle = hair(0.28);
+    ctx.beginPath();
+    ctx.rect(cx, y, W * 0.11, H * 0.075);
+    ctx.fill();
+    ctx.stroke();
+    label(name, cx + W * 0.055, y + H * 0.048, 0.5, 'center');
+    if (i < items.length - 1) {
+      ctx.strokeStyle = hair(0.28);
+      ctx.beginPath();
+      ctx.moveTo(cx + W * 0.055, y + H * 0.075);
+      ctx.lineTo(cx + W * 0.055, y + H * 0.115);
+      ctx.stroke();
+    }
+  });
+  label('TO INVERTER', cx + W * 0.055, H * 0.16 + 5 * H * 0.115 + 6, 0.4, 'center');
+
+  // BMS with thermistor bus
+  const bx = W * 0.06, by = H * 0.50;
+  ctx.fillStyle = 'rgba(233,236,242,0.05)';
+  ctx.fillRect(bx, by, W * 0.20, H * 0.13);
+  ctx.strokeStyle = hair(0.26);
+  ctx.strokeRect(bx + 0.5, by + 0.5, W * 0.20 - 1, H * 0.13 - 1);
+  label('foxBMS  ·  STM32  ·  iso-SPI', bx + 8, by + H * 0.045, 0.5);
+  label('state vars · balancing · thermal limits', bx + 8, by + H * 0.095, 0.3);
+  for (let i = 0; i < 4; i++) {
+    const x = bx + W * 0.03 + i * W * 0.045;
+    ctx.strokeStyle = hair(0.18);
+    ctx.beginPath();
+    ctx.moveTo(x, by);
+    ctx.lineTo(x, modY + modH);
+    ctx.stroke();
+  }
+
+  // shared-inductor balancer
+  const sx = W * 0.40, sy = H * 0.56;
+  ctx.strokeStyle = hair(0.3);
+  ctx.strokeRect(sx + 0.5, sy + 0.5, W * 0.22, H * 0.17);
+  label('ACTIVE BALANCER  ·  ONE INDUCTOR, TIME-SHARED', sx + 6, sy - 7, 0.4);
+  // two cells
+  for (let i = 0; i < 2; i++) {
+    const x = sx + W * 0.02 + i * W * 0.10;
+    ctx.strokeStyle = hair(0.4);
+    ctx.beginPath();
+    ctx.moveTo(x, sy + H * 0.05); ctx.lineTo(x, sy + H * 0.13);
+    ctx.moveTo(x - 5, sy + H * 0.07); ctx.lineTo(x + 5, sy + H * 0.07);
+    ctx.moveTo(x - 3, sy + H * 0.10); ctx.lineTo(x + 3, sy + H * 0.10);
+    ctx.stroke();
+    label(i ? 'CELL n' : 'CELL n-1', x, sy + H * 0.155, 0.36, 'center');
+  }
+  // inductor coil
+  const ix = sx + W * 0.15, iy = sy + H * 0.09;
+  ctx.strokeStyle = hair(0.55);
+  ctx.beginPath();
+  for (let i = 0; i <= 34; i++) {
+    const u = i / 34;
+    const x = ix + u * W * 0.05;
+    const y = iy + Math.sin(u * Math.PI * 6) * 5;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  label('L', ix + W * 0.052, iy + 3, 0.5);
+  // switch pairs
+  for (let i = 0; i < 2; i++) {
+    const x = sx + W * 0.025 + i * W * 0.055;
+    ctx.strokeStyle = hair(0.34);
+    ctx.beginPath();
+    ctx.moveTo(x, sy + H * 0.045); ctx.lineTo(x + 9, sy + H * 0.06);
+    ctx.moveTo(x, sy + H * 0.135); ctx.lineTo(x + 9, sy + H * 0.12);
+    ctx.stroke();
+  }
+  // current path arrows
+  ctx.strokeStyle = hair(0.3);
+  ctx.beginPath();
+  ctx.moveTo(sx + W * 0.03, sy + H * 0.028);
+  ctx.lineTo(ix, sy + H * 0.028);
+  ctx.lineTo(ix, iy - 6);
+  ctx.stroke();
+
+  // CDC trace
+  const tx = W * 0.06, ty = H * 0.78, tw = W * 0.44, th = H * 0.15;
+  ctx.strokeStyle = hair(0.14);
+  ctx.strokeRect(tx + 0.5, ty + 0.5, tw, th);
+  label('CDC PROFILE  ·  CURRENT, ONE CYCLE', tx, ty - 7, 0.4);
+  // current trace: charge plateau, rest, discharge plateau
+  const pts = [];
+  for (let i = 0; i <= 160; i++) {
+    const u = i / 160;
+    let v;
+    if (u < 0.05) v = u / 0.05;
+    else if (u < 0.42) v = 1;
+    else if (u < 0.50) v = 0;
+    else if (u < 0.62) v = -0.85;
+    else if (u < 0.92) v = -0.85;
+    else v = 0;
+    pts.push([tx + 6 + u * (tw - 12), ty + th / 2 - v * (th * 0.36)]);
+  }
+  ctx.strokeStyle = hair(0.6);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  // voltage trace over it
+  ctx.strokeStyle = 'rgba(150,196,255,0.5)';
+  ctx.beginPath();
+  for (let i = 0; i <= 160; i++) {
+    const u = i / 160;
+    const v = u < 0.5 ? 0.25 + u * 0.9 : 0.7 - (u - 0.5) * 1.05;
+    const x = tx + 6 + u * (tw - 12);
+    const y = ty + th / 2 - v * (th * 0.36);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  label('VOLTAGE', tx + tw - 6, ty + 12, 0.34, 'right');
+  label('CURRENT', tx + tw - 6, ty + th - 8, 0.34, 'right');
+}
+
+/* ------------------------------------------------------------------ holograms */
+const MENTORS = [
+  {
+    id: 'srikar',
+    name: 'Srikar Srinath',
+    cred: 'Research guide · Staff Applied Research Scientist in AI, Xero Inc. BS Electrical Engineering, MIT; MS, PhD Astronomy.',
+    quotes: [
+      'His motivating premise was right, and it is the premise that matters for systems research generally: data movement, not arithmetic, dominates the energy budget of modern inference.',
+      'He had misattributed the end of transistor scaling to an atomic-size limit rather than to power density ... Rather than be fazed or discouraged, he went back to the drawing board.',
+      'I have mentored Anshul since his 11th standard days ... His proposals have spanned AI, algorithms, quantum computing, semiconductors, and battery technology.',
+    ],
+  },
+  {
+    id: 'arjun',
+    name: 'Arjun Bose',
+    cred: 'Manager, battery lab · Lead Battery Testing & Validation Engineer, Pravaig Energy. B.Tech Mechanical, EGMP IIM Bangalore.',
+    quotes: [
+      'Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing. When a test profile failed or a thermal boundary was approached, he didn\u2019t simply log the error and wait for instructions.',
+      'A defining example of his capability was his work on a 600V battery pack designed specifically for a UAV glider with Vertical Take-Off and Landing.',
+      'I frequently found him in the lab late into the night, iterating on his scripts, refining the test parameters, and running the cycles again until the data aligned with the physical reality of the hardware.',
+    ],
+  },
+  {
+    id: 'srini',
+    name: 'Srinivas Katta',
+    cred: 'BA LLB, NLSIU · co-founder, Indus Law, Hissa. The person who put me onto this.',
+    quotes: [
+      'There is no letter of recommendation from him on file, so there are no words of his to quote here. I looked in the Drive folder I share, both mailboxes and my notes.',
+    ],
+  },
+];
+
+const LETTERS = {
+  srikar: {
+    name: 'Srikar Srinath',
+    role: 'Staff Applied Research Scientist in AI, Xero Inc.',
+    paras: [
+      'In Collisions, his biography of Luis Alvarez, Alex Nevala-Lee describes Alvarez\u2019s early realization that what separates great researchers from merely good ones is the capacity to generate ideas. A capacity which results from curiosity, breadth, openness, the willingness to go deep when a problem warrants it, and above all the willingness to abandon a line of attack once it is clearly dead. Reading it, I recognized Anshul.',
+      'I have mentored Anshul since his 11th standard days, through in-person meetings when I visit India twice a year and online, and I write in support of his application to your program. His proposals have spanned AI, algorithms, quantum computing, semiconductors, and battery technology. They are not frivolous! I see plenty of those from students at his stage, and what distinguishes Anshul\u2019s is that several sit at or past the frontier of my own understanding and require real research to validate or refute.',
+      'A recent example: he sent me a detailed proposal for an analog in-memory compute unit \u2014 a crossbar array performing multiply-accumulate operations with network weights stored as device conductances, to eliminate the von Neumann data-movement bottleneck. Evaluating it took my electrical engineering and physics background plus careful work against the current literature. His motivating premise was right, and it is the premise that matters for systems research generally: data movement, not arithmetic, dominates the energy budget of modern inference. Other parts were not. He had misattributed the end of transistor scaling to an atomic-size limit rather than to power density, he assumed weights could be trained in place on the array, which remains an open problem demonstrated only at small scale, and his fabrication plan understated how inaccessible those processes are outside a foundry relationship. Rather than be fazed or discouraged, he went back to the drawing board and started working on reshaping the proposal to focus on the feasible, yet hard, parts of the problem and work around the intractable parts. We are now working on a second round of the proposal.',
+      'Many younger researchers, especially in India, have great theoretical knowledge, but few have the opportunity or willingness to get their hands dirty. Anshul does not have that problem. He has experience building and testing drones and batteries in the field and is familiar with the grind of experimentation and applied research.',
+      'Where he could gain from mentoring: his idea generation still outruns his feasibility checking. He reaches for the architecture before pinning down the constraints that will govern it. That is exactly the habit an apprenticeship under working researchers corrects. He has the temperament for the correction to be taken in the right spirit and the willingness to start over. He would be an asset to your program.',
+    ],
+    sig: 'Srikar Srinath · Staff Applied Research Scientist in AI, Xero Inc. · BS Electrical Engineering, MIT · BS Molecular Biology · MS, PhD Astronomy',
+  },
+  arjun: {
+    name: 'Arjun Bose',
+    role: 'Lead Battery Testing & Validation Engineer, Pravaig Energy',
+    paras: [
+      'In complex systems engineering, what separates a competent technician from a true innovator is the capacity for multi-headed systems thinking. It is the ability to simultaneously hold electrical, thermal, mechanical, and software constraints in your head, recognizing that pushing a boundary in one domain instantly disrupts the others. As the lead engineer of the battery testing lab at Pravaig, I look for this specific trait\u2014grounded heavily in fundamental principle-based thinking\u2014in every engineer. In Anshul, I saw it in action. I was his immediate manager during his tenure, and write to strongly endorse his aptitude.',
+      'Many young engineers arrive with a theoretical enthusiasm for EV powertrains, but freeze when asked to bridge the gap between textbook electrochemistry and the physical reality of a live pack. Anshul does not have that problem; he thrives in the grind of experimentation. During his time in the lab, he worked across a massive operational envelope, validating packs for 2-wheelers, 4-wheelers, grid-scale inverters, and high-performance drones. This required him to fluidly navigate the constraints of both LFP and NMC chemistries, adapting to the vastly different thermal and packaging requirements of cylindrical versus prismatic cells, and evaluating enclosures ranging from standard Aluminium to lightweight Carbon Fiber. A defining example of his capability was his work on a 600V battery pack designed specifically for a UAV glider with Vertical Take-Off and Landing (VTOL). Designing and validating a pack for VTOL requires accommodating brutal, high-discharge operational loads where the margin for thermal runaway is practically zero. Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing. Evaluating his work required strict adherence to rigorous ISA and SAE frameworks. When a test profile failed or a thermal boundary was approached, he didn\u2019t simply log the error and wait for instructions. He possesses a relentless drive to push past barriers. I frequently found him in the lab late into the night, iterating on his scripts, refining the test parameters, and running the cycles again until the data aligned with the physical reality of the hardware.',
+      'Beyond raw cell testing, Anshul possesses a deep passion and tangible skill for the brains of the system. He is highly adept at getting into the weeds of Battery Management Systems, whether he is navigating the complexities of OrionBMS or customizing open-source foxBMS firmware. He understands that software must perfectly map to the physical limits of the chemistry, and he approaches BMS tuning with the same rigorous, first-principles mindset he applies to hardware testing. Where his ambition occasionally outpaces him is his desire to solve every system variable at once\u2014a natural byproduct of his multi-headed approach to problems. However, this is exactly what experience building real products solves. He has the temperament to take feedback perfectly, the willingness to start over when a line of attack is dead, and the grit to work incredibly hard. Anshul is a rare talent who isn\u2019t afraid to get his hands dirty to prove his ideas. He would be a distinct asset to your program.',
+    ],
+    sig: 'Arjun Bose · Lead Battery Testing & Validation Engineer, Pravaig Energy · B.Tech Mechanical Engineering · EGMP, IIM Bangalore',
+  },
+};
+
+/* a faceless figure: hood, shoulders, a light cone, scanlines. No invented face. */
+function drawStand(canvas, i, phase) {
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = canvas.clientWidth || 320;
+  const H = Math.round(W * 1.15);
+  if (canvas.width !== Math.round(W * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.height = H + 'px';
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2;
+  const baseY = H * 0.92;
+
+  // plinth
+  ctx.strokeStyle = hair(0.26);
+  ctx.fillStyle = 'rgba(233,236,242,0.04)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, W * 0.30, H * 0.035, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // light cone from the plinth up
+  const g = ctx.createLinearGradient(0, baseY, 0, H * 0.16);
+  g.addColorStop(0, 'rgba(150,196,255,0.16)');
+  g.addColorStop(1, 'rgba(150,196,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(cx - W * 0.26, baseY);
+  ctx.lineTo(cx - W * 0.14, H * 0.16);
+  ctx.lineTo(cx + W * 0.14, H * 0.16);
+  ctx.lineTo(cx + W * 0.26, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // figure: a cloaked silhouette, hood, no face
+  const headY = H * 0.30;
+  const headR = W * 0.105;
+  ctx.fillStyle = 'rgba(206,222,255,0.10)';
+  ctx.strokeStyle = 'rgba(206,222,255,0.42)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, headY - headR);
+  ctx.bezierCurveTo(cx + headR * 1.5, headY - headR * 0.4, cx + headR * 1.9, headY + headR * 1.2, cx + W * 0.20, baseY - H * 0.02);
+  ctx.lineTo(cx - W * 0.20, baseY - H * 0.02);
+  ctx.bezierCurveTo(cx - headR * 1.9, headY + headR * 1.2, cx - headR * 1.5, headY - headR * 0.4, cx, headY - headR);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // the void where a face would be
+  ctx.fillStyle = 'rgba(4,6,12,0.92)';
+  ctx.beginPath();
+  ctx.ellipse(cx, headY + headR * 0.18, headR * 0.62, headR * 0.78, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // scanlines, drifting
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, headY + headR * 0.18, headR * 0.62, headR * 0.78, 0, 0, Math.PI * 2);
+  ctx.clip();
+  for (let s = 0; s < 22; s++) {
+    const y = headY - headR + ((s * 5 + phase * 14 + i * 7) % (headR * 2.2));
+    ctx.strokeStyle = `rgba(180,214,255,${0.05 + 0.05 * Math.sin(s + phase)})`;
+    ctx.beginPath();
+    ctx.moveTo(cx - headR, y);
+    ctx.lineTo(cx + headR, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // holo flicker
+  ctx.strokeStyle = `rgba(206,222,255,${0.06 + 0.03 * Math.sin(phase * 2 + i)})`;
+  for (let y = H * 0.2; y < baseY; y += 4) {
+    ctx.beginPath();
+    ctx.moveTo(cx - W * 0.2, y);
+    ctx.lineTo(cx + W * 0.2, y);
+    ctx.stroke();
+  }
+
+  // emitter ring
+  ctx.strokeStyle = 'rgba(150,196,255,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY, W * 0.10, H * 0.014, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/* ------------------------------------------------------------------ wiring */
+function readout(el) {
+  return {
+    idle: () => {
+      el.classList.remove('is-live');
+      el.innerHTML = '<p class="idle">Click any part of the drawing</p>';
+    },
+    show: (d) => {
+      el.classList.add('is-live');
+      el.innerHTML = `<h3>${d.t}</h3><p>${d.b}</p><span class="mine">${d.mine}</span>`;
+    },
+  };
+}
+
+const aimcOut = readout(document.getElementById('aimc-read'));
+plate(
+  document.getElementById('aimc'),
+  drawAimc,
+  (W, H) => {
+    const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
+    return [
+      { id: 'array', x: left, y: top, w: right - left, h: bot - top },
+      { id: 'adc', x: 0, y: top, w: left, h: bot - top },
+      { id: 'dac', x: left, y: bot, w: right - left, h: H * 0.2 },
+      { id: 'cell', x: W * 0.80, y: H * 0.26, w: W * 0.17, h: H * 0.42 },
+      { id: 'model', x: W * 0.80, y: H * 0.70, w: W * 0.17, h: H * 0.2 },
+    ];
+  },
+  (id) => aimcOut.show(AIMC[id]),
+);
+
+const hvOut = readout(document.getElementById('hv-read'));
+plate(
+  document.getElementById('hv'),
+  drawHV,
+  (W, H) => [
+    { id: 'pack', x: W * 0.05, y: H * 0.14, w: W * 0.65, h: H * 0.22 },
+    { id: 'safety', x: W * 0.72, y: H * 0.14, w: W * 0.16, h: H * 0.60 },
+    { id: 'bms', x: W * 0.05, y: H * 0.48, w: W * 0.22, h: H * 0.15 },
+    { id: 'balancer', x: W * 0.39, y: H * 0.54, w: W * 0.24, h: H * 0.19 },
+    { id: 'cdc', x: W * 0.05, y: H * 0.76, w: W * 0.46, h: H * 0.18 },
+  ],
+  (id) => hvOut.show(HV[id]),
+);
+
+aimcOut.idle();
+hvOut.idle();
+
+/* stands */
+let phase = 0;
+const standCanvases = [...document.querySelectorAll('.stand canvas')];
+const quoteEls = [...document.querySelectorAll('.stand .quote')];
+const qIndex = [0, 0, 0];
+
+function paintStands() {
+  standCanvases.forEach((c, i) => drawStand(c, i, phase));
+  phase += 0.02;
+  requestAnimationFrame(paintStands);
+}
+requestAnimationFrame(paintStands);
+
+quoteEls.forEach((el, i) => {
+  el.textContent = MENTORS[i].quotes[0];
+});
+setInterval(() => {
+  quoteEls.forEach((el, i) => {
+    const qs = MENTORS[i].quotes;
+    if (qs.length < 2) return;
+    qIndex[i] = (qIndex[i] + 1) % qs.length;
+    el.textContent = qs[qIndex[i]];
+  });
+}, 7000);
+
+/* letter modal */
+const modal = document.getElementById('letter');
+const modalBody = modal.querySelector('.letter-card');
+document.querySelectorAll('.stand [data-letter]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const L = LETTERS[b.dataset.letter];
+    modalBody.innerHTML = `<h3>${L.name}</h3><p class="role">${L.role}</p>${L.paras
+      .map((p) => `<p>${p}</p>`)
+      .join('')}<p class="sig">${L.sig}</p>`;
+    modal.hidden = false;
+  });
+});
+document.getElementById('letter-close').addEventListener('click', () => { modal.hidden = true; });
+modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.hidden = true; });
+
+/* menu */
+const menu = document.getElementById('menu');
+document.getElementById('menu-btn').addEventListener('click', () => {
+  menu.hidden = !menu.hidden;
+});
+menu.querySelectorAll('a').forEach((a) =>
+  a.addEventListener('click', () => { menu.hidden = true; }),
+);
