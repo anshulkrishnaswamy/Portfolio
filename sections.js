@@ -1305,7 +1305,7 @@ function spinSkopos(canvas, out) {
   const ctx = canvas.getContext('2d');
   const MONO = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
   const FACES = skoposScene();
-  let W = 1200, H = 660, yaw = 0.62, pitch = -0.30, auto = true, drag = null, last = 0;
+  let W = 1200, H = 660, yaw = 0.62, pitch = -0.40, auto = true, drag = null, last = 0;
   const L = (() => { const v = [-0.45, 0.82, 0.36], m = Math.hypot(...v); return v.map((x) => x / m); })();
 
   function size() {
@@ -1352,9 +1352,21 @@ function spinSkopos(canvas, out) {
     };
     for (let i = -3; i <= 3; i++) line([i * 0.7, 0, -2.2], [i * 0.7, 0, 2.2], 0.035);
     for (let i = -3; i <= 3; i++) line([-2.1, 0, i * 0.7], [2.1, 0, i * 0.7], 0.035);
-    [-1.0, -0.5, 0, 0.5, 1.0].forEach((z, i) => {
-      line([-1.9, 0, z], [1.9, 0, z], i < 2 ? 0.62 : 0.40, i < 2 ? 1.6 : 1.2);
-    });
+    const track = (z, nadir) => {
+      const A = proj([-1.9, gy, z]), B = proj([1.9, gy, z]);
+      ctx.setLineDash(nadir ? [] : [6, 5]);
+      ctx.strokeStyle = nadir ? 'rgba(150,190,240,0.66)' : 'rgba(150,182,222,0.46)';
+      ctx.lineWidth = nadir ? 1.7 : 1.3;
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      ctx.setLineDash([]);
+      const dx = B[0] - A[0], dy = B[1] - A[1], m = Math.hypot(dx, dy) || 1;
+      const tx = (-dy / m) * 5, ty2 = (dx / m) * 5;
+      [A, B].forEach((P) => {
+        ctx.beginPath(); ctx.moveTo(P[0] - tx, P[1] - ty2); ctx.lineTo(P[0] + tx, P[1] + ty2); ctx.stroke();
+      });
+    };
+    track(0.18, true); track(0.58, true);
+    track(1.02, false); track(1.42, false); track(1.82, false);
     // nadir footprint directly under the aircraft
     const fp = [[-0.42, gy, -0.32], [0.42, gy, -0.32], [0.42, gy, 0.32], [-0.42, gy, 0.32]];
     ctx.beginPath();
@@ -1404,7 +1416,16 @@ function spinSkopos(canvas, out) {
     }
     ctx.fillStyle = 'rgba(233,236,242,0.45)';
     const lx = 26, ly = H - 26;
-    ctx.fillText('FIVE PASSES · 2 NADIR · 3 OBLIQUE 35°', lx, ly);
+    ctx.fillText('FIVE PASSES', lx, ly - 16);
+    ctx.strokeStyle = 'rgba(150,190,240,0.66)'; ctx.lineWidth = 1.7; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(lx, ly - 5); ctx.lineTo(lx + 26, ly - 5); ctx.stroke();
+    ctx.fillStyle = 'rgba(233,236,242,0.5)';
+    ctx.fillText('NADIR ×2 · 25 / 40 M', lx + 34, ly - 1);
+    ctx.strokeStyle = 'rgba(150,182,222,0.5)'; ctx.lineWidth = 1.3; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(lx, ly + 15); ctx.lineTo(lx + 26, ly + 15); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(233,236,242,0.5)';
+    ctx.fillText('OBLIQUE ×3 · 35°', lx + 34, ly + 19);
     ctx.strokeStyle = 'rgba(233,236,242,0.22)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(lx + 214, ly - 4); ctx.lineTo(gl[0], gl[1]); ctx.stroke();
 
