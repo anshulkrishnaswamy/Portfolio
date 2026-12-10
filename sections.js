@@ -1698,3 +1698,128 @@ if (aimcCanvasEl && aimcReadEl) {
   animateAimc(aimcCanvasEl, aimcOut2);
   aimcOut2.idle();
 }
+
+/* AIMC results: three plots from the public AIMC-project results files. */
+(function aimcResults() {
+  const figs = document.querySelectorAll('#aimc-results .res');
+  if (!figs.length) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 340, H = 212, L = 48, R = 78, T = 14, B = 44;
+  const ink = (a) => `rgba(233,236,242,${a})`;
+
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  function scale(cfg, px0, px1, invert) {
+    const { min, max, log } = cfg;
+    const t = log
+      ? (v) => (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min))
+      : (v) => (v - min) / (max - min);
+    return (v) => (invert ? px1 - t(v) * (px1 - px0) : px0 + t(v) * (px1 - px0));
+  }
+
+  function ticks(cfg) {
+    const out = [];
+    if (cfg.log) {
+      const a = Math.ceil(Math.log10(cfg.min)), b = Math.floor(Math.log10(cfg.max));
+      for (let e = a; e <= b; e++) out.push({ v: Math.pow(10, e), label: '1e' + e });
+    } else {
+      (cfg.ticks || []).forEach((v) => out.push({ v, label: String(v) }));
+    }
+    return out;
+  }
+
+  function plot(fig, spec) {
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
+    const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
+    const sx = scale(spec.x, x0, x1, false), sy = scale(spec.y, y0, y1, true);
+    const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
+
+    ticks(spec.y).forEach((t) => {
+      const y = sy(t.v);
+      svg.appendChild(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink(0.055), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: x0 - 7, y: y + 3, 'text-anchor': 'end', ...tickFont }, t.label));
+    });
+    ticks(spec.x).forEach((t) => {
+      const x = sx(t.v);
+      svg.appendChild(el('line', { x1: x, x2: x, y1: y0, y2: y1, stroke: ink(0.035), 'stroke-width': 1 }));
+      svg.appendChild(el('line', { x1: x, x2: x, y1: y1, y2: y1 + 4, stroke: ink(0.22), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x, y: y1 + 15, 'text-anchor': 'middle', ...tickFont }, t.label));
+    });
+    svg.appendChild(el('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: x0, x2: x0, y1: y0, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: H - 8, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em' }, spec.x.label));
+    const yt = el('text', { x: 10, y: (y0 + y1) / 2, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em', transform: `rotate(-90 10 ${(y0 + y1) / 2})` }, spec.y.label);
+    svg.appendChild(yt);
+
+    spec.series.forEach((s) => {
+      const pts = s.pts.map(([a, b]) => `${sx(a).toFixed(1)},${sy(b).toFixed(1)}`).join(' ');
+      svg.appendChild(el('polyline', { points: pts, fill: 'none', stroke: s.primary ? 'rgba(178,206,242,0.88)' : ink(s.alpha || 0.34), 'stroke-width': s.primary ? 1.5 : 1.1, 'stroke-linejoin': 'round' }));
+      if (s.primary) {
+        s.pts.forEach(([a, b]) => svg.appendChild(el('circle', { cx: sx(a), cy: sy(b), r: 2.1, fill: 'rgba(178,206,242,0.9)' })));
+      }
+      const last = s.pts[s.pts.length - 1];
+      if (s.name) svg.appendChild(el('text', { x: sx(last[0]) + 6, y: sy(last[1]) + 3, 'text-anchor': 'start', ...tickFont, fill: ink(s.primary ? 0.62 : 0.3) }, s.name));
+    });
+
+    (spec.marks || []).forEach((m) => {
+      svg.appendChild(el('text', { x: sx(m.x) + 6, y: sy(m.y) - 7, 'text-anchor': 'start', ...tickFont, fill: ink(0.5) }, m.label));
+    });
+
+    fig.appendChild(svg);
+    const cap = document.createElement('figcaption');
+    cap.textContent = spec.caption;
+    const sub = document.createElement('span');
+    sub.textContent = spec.sub;
+    cap.appendChild(sub);
+    fig.appendChild(cap);
+  }
+
+  const specs = {
+    wire: {
+      aria: 'Relative MVM error from wire IR drop against device on-resistance, for copper at 300 K, 77 K and 4 K and for an assumed on-chip thin film',
+      x: { min: 10, max: 1e5, log: true, label: 'device on-resistance (ohm)' },
+      y: { min: 1e-7, max: 2, log: true, label: 'relative MVM error' },
+      series: [
+        { name: 'thin film', alpha: 0.30, pts: [[10, 0.995], [100, 0.945], [1e3, 0.574], [1e4, 0.108], [1e5, 0.0118]] },
+        { name: 'Cu 300 K', primary: true, pts: [[10, 0.390], [100, 0.0568], [1e3, 5.95e-3], [1e4, 5.98e-4], [1e5, 5.98e-5]] },
+        { name: 'Cu 77 K', alpha: 0.46, pts: [[10, 0.106], [100, 0.0116], [1e3, 1.17e-3], [1e4, 1.17e-4], [1e5, 1.17e-5]] },
+        { name: 'Cu 4 K', alpha: 0.34, pts: [[10, 5.80e-3], [100, 5.83e-4], [1e3, 5.83e-5], [1e4, 5.83e-6], [1e5, 5.83e-7]] }
+      ],
+      caption: 'IR drop · 128 × 128 array',
+      sub: 'Exact nodal solve, rows driven at one end, columns to a virtual ground. Copper from Matthiessen’s rule with an assumed RRR.'
+    },
+    jj: {
+      aria: 'Relative MVM error against output pulses per line for the pulse-count readout, one point per loop added to the weight',
+      x: { min: 100, max: 3e5, log: true, label: 'output pulses per line' },
+      y: { min: 4e-3, max: 2, log: true, label: 'relative MVM error' },
+      series: [
+        { name: '', primary: true, pts: [[147, 0.8820], [1222, 0.3407], [2972, 0.1471], [6437, 0.0686], [13316, 0.0341], [27096, 0.0167], [54636, 0.0090], [109697, 0.0057]] }
+      ],
+      marks: [{ x: 147, y: 0.8820, label: 'K=1' }, { x: 109697, y: 0.0057, label: 'K=8' }],
+      caption: 'Pulse-count readout · cost of precision',
+      sub: 'Each loop halves the quantisation error and doubles the pulses to count. Pulse rate not modelled.'
+    },
+    cryo: {
+      aria: 'Error after a single digital gain fix against mean activation energy, for ten and thirty percent device-to-device spread',
+      x: { min: 2, max: 30, log: false, ticks: [2, 5, 10, 30], label: 'mean activation energy (meV)' },
+      y: { min: 0.02, max: 0.9, log: true, label: 'error after gain fix' },
+      series: [
+        { name: '10% spread', primary: true, pts: [[2, 0.023], [5, 0.057], [10, 0.11], [30, 0.33]] },
+        { name: '30% spread', alpha: 0.46, pts: [[2, 0.067], [5, 0.17], [10, 0.34], [30, 0.80]] }
+      ],
+      caption: 'Cold read · what a gain fix cannot remove',
+      sub: 'Weights programmed at 300 K, read at 77 K, conduction G(T) assumed thermally activated.'
+    }
+  };
+
+  figs.forEach((fig) => {
+    const spec = specs[fig.dataset.plot];
+    if (!spec) return;
+    try { plot(fig, spec); } catch (e) { fig.textContent = ''; }
+  });
+})();

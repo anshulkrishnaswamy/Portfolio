@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=links1">
+<link rel="stylesheet" href="./style.css?v=res2">
 </head>
 <body>
 
@@ -54,12 +54,18 @@
     <div class="wrap">
       <p class="epithet">MNEMOSYNE-4b</p>
       <h2><a class="title-link" href="https://github.com/anshulkrishnaswamy/AIMC-project">AIMC</a></h2>
-      <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path, which is the point.</p>
+      <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path of the cryogenic decision-tree chain, which is the point.</p>
       <div class="plate">
         <canvas id="aimc-canvas" aria-label="Memristor crossbar array with row drivers, sense amplifiers and a single cell in section"></canvas>
         <div class="plate-bar"><span>Crossbar front end</span><span>Model · not schematic</span></div>
       </div>
       <div class="readout" id="aimc-read"></div>
+      <p class="lede">Cooling does not buy accuracy in this model. The detector scores the same at 300 K, 77 K and 4 K, because programming noise dominates thermal noise at every one of them; what cooling does change is the wire, and the wire was already small for kilo-ohm devices. The risk that would break the case is device-to-device spread in activation energy, which no single gain fix removes: at a 30 meV mean and 10 percent spread the error after calibration is 33 percent, and at 30 percent spread it is 80 percent.</p>
+      <div class="results" id="aimc-results">
+        <figure class="res" data-plot="wire"></figure>
+        <figure class="res" data-plot="jj"></figure>
+        <figure class="res" data-plot="cryo"></figure>
+      </div>
     </div>
   </section>
 
@@ -169,7 +175,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=links1"></script>
-<script src="./sections.js?v=links1"></script>
+<script src="./app.js?v=res2"></script>
+<script src="./sections.js?v=res2"></script>
 </body>
 </html>
