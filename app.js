@@ -896,9 +896,11 @@ function readout(el) {
   return {
     idle: () => {
       el.classList.remove('is-live');
-      el.innerHTML = '<p class="idle">Click any part of the drawing</p>';
+      el.classList.add('is-empty');
+      el.innerHTML = '';
     },
     show: (d) => {
+      el.classList.remove('is-empty');
       el.classList.add('is-live');
       el.innerHTML = `<h3>${d.t}</h3><p>${d.b}</p><span class="mine">${d.arch}</span>`;
     },
@@ -987,13 +989,18 @@ setInterval(() => {
 /* letter modal */
 const modal = document.getElementById('letter');
 const modalBody = modal.querySelector('.letter-card');
-document.querySelectorAll('.stand [data-letter]').forEach((b) => {
-  b.addEventListener('click', () => {
-    const L = LETTERS[b.dataset.letter];
+const standLetter = { 0: 'srikar', 1: 'arjun', 2: 'srini' };
+document.querySelectorAll('.stand').forEach((card, i) => {
+  const open = () => {
+    const L = LETTERS[standLetter[i]];
     modalBody.innerHTML = `<h3>${L.name}</h3><p class="role">${L.role}</p>${L.paras
       .map((p) => `<p>${p}</p>`)
       .join('')}<p class="sig">${L.sig}</p>`;
     modal.hidden = false;
+  };
+  card.addEventListener('click', open);
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
   });
 });
 document.getElementById('letter-close').addEventListener('click', () => { modal.hidden = true; });

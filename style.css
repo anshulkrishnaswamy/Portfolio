@@ -248,7 +248,7 @@ h2 {
 }
 .stand-meta .cred { margin: 4px 0 10px; color: var(--dim); font-size: 11px; line-height: 17px; }
 .quote {
-  min-height: 96px;
+  min-height: 0;
   font-size: 12px;
   line-height: 19px;
   color: rgba(233, 236, 242, 0.78);
@@ -256,18 +256,11 @@ h2 {
 }
 .quote::before { content: "\201C"; }
 .quote::after { content: "\201D"; }
-.stand-meta button {
-  margin-top: 12px;
-  padding: 7px 10px;
-  border: 1px solid var(--hair);
-  background: transparent;
-  color: var(--dim);
-  font: 500 9px/1 var(--mono);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.stand-meta button:hover { color: var(--ink); border-color: rgba(233, 236, 242, 0.4); }
+.stand { cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+.stand:hover { border-color: rgba(233, 236, 242, 0.42); background-color: rgba(233, 236, 242, 0.035); }
+.stand:active { transform: translateY(1px); }
+.stand:focus-visible { outline: 1px solid rgba(233, 236, 242, 0.6); outline-offset: 3px; }
+.stand:hover .quote { color: rgba(233, 236, 242, 0.92); }
 
 .letter {
   position: fixed;
@@ -377,8 +370,8 @@ footer {
 .stand { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 0; }
 .stand h3 { margin: 0 0 8px; }
 .stand .cred { margin: 0 0 16px; }
-.stand .quote { margin: 0 0 20px; flex: 1 1 auto; }
-.stand button { align-self: flex-start; }
+.stand .quote { margin: 0; flex: 0 0 auto; }
+
 
 .quote-src {
   margin: 10px 0 0;
@@ -423,3 +416,21 @@ footer {
 @media (max-width: 640px) {
   .topbar { height: 52px; }
 }
+
+/* starmap: the menu speaks the site's own naming, Greek above the real name */
+.menu a { display: block; }
+.menu a em {
+  display: block;
+  margin-bottom: 4px;
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(233, 236, 242, 0.32);
+}
+.plate canvas.spin { cursor: grab; touch-action: none; }
+.plate canvas.spin:active { cursor: grabbing; }
+#slam-canvas { cursor: grab; touch-action: none; }
+#slam-canvas:active { cursor: grabbing; }
+
+.readout.is-empty { display: none; }

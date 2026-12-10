@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=fixedbg3">
+<link rel="stylesheet" href="./style.css?v=slam1">
 </head>
 <body>
 
@@ -31,11 +31,12 @@
 <div class="grain" aria-hidden="true"></div>
 
 <div class="topbar" aria-hidden="true"></div>
-<button class="menu-btn" id="menu-btn" type="button" aria-controls="menu"><i></i>Sections</button>
+<button class="menu-btn" id="menu-btn" type="button" aria-controls="menu"><i></i>Starmap</button>
 <nav class="menu" id="menu" hidden>
-  <a href="#aimc">Analog in-memory compute <span>01</span></a>
-  <a href="#hv">High-voltage battery lab <span>02</span></a>
-  <a href="#mentors">The people who checked it <span>03</span></a>
+  <a href="#aimc"><em>Mnemosyne</em>AIMC</a>
+  <a href="#hv"><em>Ares · Mars</em>Pravaig</a>
+  <a href="#slam"><em>Daedalus</em>SLAM</a>
+  <a href="#mentors">The people who checked it</a>
 </nav>
 
 <main>
@@ -74,31 +75,41 @@
     </div>
   </section>
 
+  <section id="slam">
+    <div class="wrap">
+      <p class="epithet">Daedalus</p>
+      <h2>SLAM</h2>
+      <p class="lede">A swarm that maps a site in three dimensions and hands back a vector file. Three layers meet in one picture: flight dynamics under a cascade controller, a lidar sweeping 72 azimuths by 12 elevations, and a mesh that carries the map between drones over a radio that loses packets. The map is a 3-D voxel occupancy grid, 0.5 m to an edge and occupied at two hits, and that choice is what makes the output a mesh rather than an elevation surface: a height field throws away everything that is not a top surface. The same choice sets the accuracy ceiling, because a voxel holds a hit count and never a probability.</p>
+      <div class="plate">
+        <canvas id="slam-canvas" aria-label="A swarm of three drones mapping a site: voxel occupancy grid, lidar fan, flight ceiling and telemetry mesh"></canvas>
+        <div class="plate-bar"><span>Voxel map · lidar · telemetry mesh</span><span>3 drones · simulated · OBJ + PLY</span></div>
+      </div>
+      <div class="readout" id="slam-read"></div>
+    </div>
+  </section>
+
   <section id="mentors">
     <div class="wrap">
       <div class="stands">
-        <div class="stand">
+        <div class="stand" role="button" tabindex="0">
           <div class="stand-meta">
             <h3>Srikar Srinath</h3>
             <p class="cred">Research guide · Staff Applied Research Scientist in AI, Xero Inc. BS Electrical Engineering, MIT; MS, PhD Astronomy.</p>
             <p class="quote"></p>
-            <button type="button" data-letter="srikar">Read the letter</button>
           </div>
         </div>
-        <div class="stand">
+        <div class="stand" role="button" tabindex="0">
           <div class="stand-meta">
             <h3>Arjun Bose</h3>
             <p class="cred">Manager, battery lab · Lead Battery Testing &amp; Validation Engineer, Pravaig Energy. B.Tech Mechanical, EGMP IIM Bangalore.</p>
             <p class="quote"></p>
-            <button type="button" data-letter="arjun">Read the letter</button>
           </div>
         </div>
-        <div class="stand">
+        <div class="stand" role="button" tabindex="0">
           <div class="stand-meta">
             <h3>Srinivas Katta</h3>
             <p class="cred">Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU</p>
             <p class="quote"></p>
-            <button type="button" data-letter="srini">Read the letter</button>
           </div>
         </div>
       </div>
@@ -123,6 +134,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=fixedbg3"></script>
+<script src="./app.js?v=slam1"></script>
+<script src="./sections.js?v=slam1"></script>
 </body>
 </html>
