@@ -545,7 +545,7 @@ const SEQ_PHASES = [
 
 /* Representative shapes only: direction and relative magnitude, no numbers. */
 const SEQ_TRACE = {
-  prop: (t) => (t < 0.50 ? 0.70 + 0.30 * (t / 0.50) : t < 0.62 ? 1 : t < 0.78 ? 1 - ((t - 0.62) / 0.16) * 0.52 : t < 0.90 ? 0.48 - ((t - 0.78) / 0.12) * 0.30 : 0.18 - ((t - 0.90) / 0.10) * 0.10),
+  prop: (t) => (t < 0.50 ? 1 - 0.04 * (t / 0.50) : t < 0.62 ? 0.96 - ((t - 0.50) / 0.12) * 0.06 : t < 0.78 ? 0.90 - ((t - 0.62) / 0.16) * 0.34 : t < 0.90 ? 0.56 - ((t - 0.78) / 0.12) * 0.26 : 0.30 - ((t - 0.90) / 0.10) * 0.18),
   thrust: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.94 : t < 0.90 ? 0.52 : 0.28),
   isp: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.34 : t < 0.90 ? 0.60 : 0.86),
   boil: (t) => (t < 0.16 ? 0.84 : t < 0.32 ? 0.58 : t < 0.50 ? 0.34 : t < 0.78 ? 0.19 : t < 0.90 ? 0.11 : 0.05),
@@ -679,8 +679,8 @@ function drawSequence(ctx, W, H, t, mobile) {
   traces.forEach(([name, fn], i) => {
     const yb = T.y0 + i * T.step;
     const x0 = mobile ? T.traceX : T.x0, x1 = mobile ? T.x1 : T.x1;
-    const hh = mobile ? 14 : 54;
-    label(name, mobile ? T.labelX : T.labelX, yb - (mobile ? 0 : 8), 0.34, 'left', mobile ? 7 : 8);
+    const hh = mobile ? 12 : 54;
+    label(name, T.labelX, yb - hh - (mobile ? 3 : 9), 0.4, 'left', mobile ? 6 : 8);
     ctx.strokeStyle = hair(0.10); ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(x0, yb + (mobile ? 4 : 0)); ctx.lineTo(x1, yb + (mobile ? 4 : 0)); ctx.stroke();
     ctx.beginPath();
@@ -2136,20 +2136,22 @@ const MESH = [
     ['REST', 0.88, 1.00],
   ];
   const cdcI = (u) => (u < 0.30 ? 0.74
-    : u < 0.52 ? 0.74 * Math.exp(-(u - 0.30) * 15)
+    : u < 0.52 ? 0.74 * Math.exp(-(u - 0.30) * 26)
       : u < 0.64 ? 0
         : u < 0.88 ? -0.84 : 0);
   const cdcV = (u) => (u < 0.30 ? 0.26 + (u / 0.30) * 0.66
     : u < 0.52 ? 0.92
-      : u < 0.64 ? 0.92 - ((u - 0.52) / 0.12) * 0.07
-        : u < 0.88 ? 0.85 - ((u - 0.64) / 0.24) * 0.53
-          : 0.32 + ((u - 0.88) / 0.12) * 0.06);
+      : u < 0.64 ? 0.92 - ((u - 0.52) / 0.12) * 0.09
+        : u < 0.88 ? 0.83 - ((u - 0.64) / 0.24) * 0.53
+          : 0.30 + ((u - 0.88) / 0.12) * 0.07);
 
   function drawCdc(ctx, W, H, mob) {
-    const bx = mob ? 40 : 120, bw = mob ? W - 76 : W - 250;
-    const cur = { x: bx, y: mob ? 116 : 140, w: bw, h: mob ? 128 : 170 };
-    const vol = { x: bx, y: mob ? 330 : 380, w: bw, h: mob ? 128 : 170 };
+    const bx = mob ? 44 : 130, bw = mob ? W - 96 : W - 270;
+    const cur = { x: bx, y: mob ? 126 : 150, w: bw, h: mob ? 132 : 176 };
+    const vol = { x: bx, y: mob ? 348 : 396, w: bw, h: mob ? 132 : 176 };
     [cur, vol].forEach((b) => field(ctx, b, 4));
+    const zeroY = cur.y + cur.h * 0.56;
+
     CDC.forEach(([name, u0, u1], i) => {
       const x = cur.x + u0 * cur.w;
       if (i > 0) {
@@ -2157,23 +2159,50 @@ const MESH = [
         ctx.moveTo(x, cur.y); ctx.lineTo(x, vol.y + vol.h); ctx.stroke();
       }
       const cx = cur.x + ((u0 + u1) / 2) * cur.w;
-      lab(ctx, name, cx, cur.y - 12, 0.34, 'center', mob ? 7 : 9);
+      lab(ctx, name, cx, cur.y - 14, 0.36, 'center', mob ? 7 : 9);
     });
-    // current: zero line, then the command
-    const zy = cur.y + cur.h - 0.5 * cur.h;
-    ctx.strokeStyle = hair(0.2); ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
-    ctx.beginPath(); ctx.moveTo(cur.x, zy); ctx.lineTo(cur.x + cur.w, zy); ctx.stroke();
+
+    // zero current axis, clearly a datum rather than a held level
+    ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.moveTo(cur.x, zeroY); ctx.lineTo(cur.x + cur.w, zeroY); ctx.stroke();
     ctx.setLineDash([]);
-    trace(ctx, cur, null, (u) => 0.5 + cdcI(u) * 0.5, 0.82);
-    trace(ctx, vol, null, (u) => (cdcV(u) - 0.2) / 0.8, 0.82);
-    lab(ctx, 'CURRENT · relative', cur.x, cur.y - (mob ? 26 : 30), 0.34, 'left', mob ? 7 : 9);
+    lab(ctx, '0', cur.x - 8, zeroY + 3, 0.3, 'right', mob ? 7 : 8);
+
+    // commanded current: zero in both rests
+    ctx.strokeStyle = hair(0.85); ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 480; i++) {
+      const u = i / 480;
+      const x = cur.x + u * cur.w;
+      const y = zeroY - cdcI(u) * cur.h * 0.44;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // voltage
+    ctx.strokeStyle = hair(0.85); ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 480; i++) {
+      const u = i / 480;
+      const x = vol.x + u * vol.w;
+      const y = vol.y + vol.h - ((cdcV(u) - 0.18) / 0.82) * vol.h * 0.82 - vol.h * 0.09;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    lab(ctx, 'CURRENT · relative', cur.x, cur.y - (mob ? 28 : 32), 0.34, 'left', mob ? 7 : 9);
     lab(ctx, 'VOLTAGE · relative', vol.x, vol.y - 16, 0.34, 'left', mob ? 7 : 9);
-    lab(ctx, 'charge +', cur.x + cur.w + 8, cur.y + cur.h * 0.24, 0.3, 'left', mob ? 7 : 8);
-    lab(ctx, 'discharge −', cur.x + cur.w + 8, cur.y + cur.h * 0.78, 0.3, 'left', mob ? 7 : 8);
+    lab(ctx, 'charge +', cur.x + cur.w + 8, zeroY - cur.h * 0.34, 0.3, 'left', mob ? 7 : 8);
+    lab(ctx, 'discharge −', cur.x + cur.w + 8, zeroY + cur.h * 0.36, 0.3, 'left', mob ? 7 : 8);
+
     if (!mob) {
-      lab(ctx, 'constant current into the voltage limit', cur.x + 0.15 * cur.w, cur.y + cur.h * 0.30, 0.4, 'center', 9);
-      lab(ctx, 'taper at constant voltage', cur.x + 0.41 * cur.w, cur.y + cur.h * 0.44, 0.4, 'center', 9);
-      lab(ctx, 'open circuit · voltage relaxes', vol.x + 0.58 * cur.w, vol.y + vol.h * 0.40, 0.4, 'center', 9);
+      lab(ctx, 'constant current into the voltage limit', cur.x + 0.15 * cur.w, zeroY - cur.h * 0.40, 0.42, 'center', 9);
+      lab(ctx, 'taper at constant voltage', cur.x + 0.44 * cur.w, zeroY - cur.h * 0.20, 0.42, 'center', 9);
+      lab(ctx, 'rest · open circuit, no current', cur.x + 0.58 * cur.w, zeroY + cur.h * 0.26, 0.42, 'center', 9);
+      lab(ctx, 'constant-current discharge', cur.x + 0.76 * cur.w, zeroY - cur.h * 0.14, 0.42, 'center', 9);
+      lab(ctx, 'relaxes down, no current', vol.x + 0.58 * vol.w, vol.y + vol.h * 0.62, 0.42, 'center', 9);
+    } else {
+      lab(ctx, 'rest', cur.x + 0.58 * cur.w, zeroY + cur.h * 0.14, 0.42, 'center', 7);
     }
   }
 
@@ -2307,8 +2336,9 @@ const MESH = [
 })();
 
 /* --------------------------------------------------- shared-inductor balancer
-   Representative architecture, not a copy of their board: one inductor shared
-   across the stack, a selection pair per cell, one pair enabled at a time. */
+   Representative architecture: the standard shared-inductor topology, not a
+   copy of their board. Left, the structure over four cells. Right, one
+   transfer at larger scale, in two steps. */
 (function balancerPlate() {
   const cv = document.getElementById('hv-bal-canvas');
   if (!cv) return;
@@ -2320,15 +2350,14 @@ const MESH = [
     ctx.fillText(txt, x, y);
     ctx.textAlign = 'left';
   };
-  const line = (ctx, x0, y0, x1, y1, a) => {
-    ctx.strokeStyle = hair(a == null ? 0.45 : a); ctx.lineWidth = 1;
+  const line = (ctx, x0, y0, x1, y1, a, w) => {
+    ctx.strokeStyle = hair(a == null ? 0.45 : a); ctx.lineWidth = w || 1;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   };
   const dot = (ctx, x, y, a) => {
-    ctx.fillStyle = hair(a == null ? 0.6 : a);
-    ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hair(a == null ? 0.65 : a);
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
   };
-  // a wire that hops over another one instead of touching it
   const hop = (ctx, x0, x1, y, at, a) => {
     ctx.strokeStyle = hair(a == null ? 0.45 : a); ctx.lineWidth = 1;
     ctx.beginPath();
@@ -2337,141 +2366,241 @@ const MESH = [
     ctx.lineTo(x1, y);
     ctx.stroke();
   };
-
-  /* horizontal MOSFET: source left with the N-channel arrow, drain right,
-     gate bar above. Three-dash channel, no body diode: at this size the diode
-     reads as a box around the symbol. */
-  function mosfet(ctx, cx, y, s, a) {
-    const L = 17 * s;
-    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.5;
-    [[-L, -L / 2.4], [-L / 3.6, L / 3.6], [L / 2.4, L]].forEach(([a0, a1]) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + a0, y); ctx.lineTo(cx + a1, y);
-      ctx.stroke();
-    });
-    ctx.beginPath();                                     // gate bar
-    ctx.moveTo(cx - L * 0.9, y - 8 * s); ctx.lineTo(cx + L * 0.9, y - 8 * s);
-    ctx.stroke();
-    line(ctx, cx - L * 0.6, y - 9 * s, cx - L * 0.6, y - 24 * s, a * 0.9);  // gate lead up
-    line(ctx, cx - L, y, cx - L - 14 * s, y, a);         // source
-    line(ctx, cx + L, y, cx + L + 14 * s, y, a);         // drain
-    // N-channel arrow on the source lead, pointing into the channel
+  const arrow = (ctx, x, y, dir, a) => {          // small current arrow, dir 1 right / -1 left
+    ctx.fillStyle = hair(a == null ? 0.6 : a);
     ctx.beginPath();
-    ctx.moveTo(cx - L - 3 * s, y - 3.6 * s);
-    ctx.lineTo(cx - L - 3 * s, y + 3.6 * s);
-    ctx.lineTo(cx - L + 4 * s, y);
-    ctx.closePath();
+    ctx.moveTo(x + dir * 6, y);
+    ctx.lineTo(x - dir * 4, y - 4);
+    ctx.lineTo(x - dir * 4, y + 4);
+    ctx.closePath(); ctx.fill();
+  };
+
+  /* N-channel MOSFET, horizontal: source left, drain right, gate bar above,
+     body diode on a parallel branch below. Big enough to read the parts. */
+  function mosfet(ctx, cx, y, s, a, on) {
+    const L = 22 * s, g = 12 * s;
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.6;
+    // channel: three dashes
+    [[-L, -L * 0.42], [-L * 0.26, L * 0.26], [L * 0.42, L]].forEach(([a0, a1]) => {
+      ctx.beginPath(); ctx.moveTo(cx + a0, y); ctx.lineTo(cx + a1, y); ctx.stroke();
+    });
+    // gate bar and gate lead
+    ctx.beginPath();
+    ctx.moveTo(cx - L * 0.86, y - g); ctx.lineTo(cx + L * 0.3, y - g);
     ctx.stroke();
-    return { src: [cx - L - 14 * s, y], drn: [cx + L + 14 * s, y], gate: [cx - L * 0.6, y - 24 * s] };
+    line(ctx, cx - L * 0.6, y - g, cx - L * 0.6, y - g - 26 * s, a * 0.9);
+    // source and drain leads
+    line(ctx, cx - L, y, cx - L - 18 * s, y, a);
+    line(ctx, cx + L, y, cx + L + 18 * s, y, a);
+    // source arrow, pointing into the channel
+    ctx.fillStyle = hair(a);
+    ctx.beginPath();
+    ctx.moveTo(cx - L + 2 * s, y);
+    ctx.lineTo(cx - L - 9 * s, y - 5 * s);
+    ctx.lineTo(cx - L - 9 * s, y + 5 * s);
+    ctx.closePath(); ctx.fill();
+    // body diode below, drawn as a diode
+    const dy = y + 19 * s, sx = cx - L - 10 * s, dx = cx + L + 10 * s;
+    line(ctx, sx, y, sx, dy, a * 0.75);
+    line(ctx, dx, y, dx, dy, a * 0.75);
+    line(ctx, sx, dy, cx - 6 * s, dy, a * 0.75);
+    line(ctx, cx + 6 * s, dy, dx, dy, a * 0.75);
+    ctx.strokeStyle = hair(a * 0.85); ctx.lineWidth = 1.2;
+    ctx.beginPath();                                    // anode triangle, cathode bar
+    ctx.moveTo(cx - 6 * s, dy - 6 * s);
+    ctx.lineTo(cx - 6 * s, dy + 6 * s);
+    ctx.lineTo(cx + 5 * s, dy);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 5 * s, dy - 6 * s); ctx.lineTo(cx + 5 * s, dy + 6 * s);
+    ctx.stroke();
+    if (on) dot(ctx, cx - L * 0.6, y - g - 26 * s, 0.85);
+    return { src: [cx - L - 18 * s, y], drn: [cx + L + 18 * s, y], gate: [cx - L * 0.6, y - g - 26 * s] };
   }
 
-  function cellSym(ctx, x, y, w, a) {
-    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(x - w / 2, y - 4); ctx.lineTo(x + w / 2, y - 4); ctx.stroke();
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(x - w / 3, y + 4); ctx.lineTo(x + w / 3, y + 4); ctx.stroke();
-    line(ctx, x, y - 4, x, y - 16, a * 0.9);
-    line(ctx, x, y + 4, x, y + 16, a * 0.9);
+  function cellSym(ctx, x, y, w, h, a) {
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y - 5); ctx.lineTo(x + w / 2, y - 5); ctx.stroke();
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(x - w / 3, y + 5); ctx.lineTo(x + w / 3, y + 5); ctx.stroke();
+    line(ctx, x, y - 5, x, y - h / 2, a * 0.9);
+    line(ctx, x, y + 5, x, y + h / 2, a * 0.9);
   }
 
-  function draw(ctx, W, H, mob) {
-    const s = mob ? 0.85 : 1.5;
+  /* ------------------------------------------- left: the structure */
+  function drawSchematic(ctx, W, H, mob) {
+    const s = mob ? 0.62 : 1;
     const L = mob
-      ? { mon: { x: 12, y: 104, w: 60, h: 280 }, cellX: 112, plate: 30, top: 130, cellH: 64,
-          tap: 128, sw: 174, bus: 138, railA: 252, railB: 304, indY: 90, capY: 424,
-          drv: { x: 150, y: 448, w: 210, h: 40 }, noteX: 12, noteY: 512 }
-      : { mon: { x: 60, y: 190, w: 130, h: 340 }, cellX: 250, plate: 64, top: 150, cellH: 92,
-          tap: 316, sw: 408, bus: 366, railA: 664, railB: 776, indY: 96, capY: 512,
-          drv: { x: 330, y: 546, w: 320, h: 56 }, noteX: 828, noteY: 186 };
+      ? { mon: { x: 8, y: 128, w: 62, h: 210 }, cellX: 112, plate: 28, top: 112, cellH: 70,
+          tap: 140, sw: 190, bus: 226, railA: 268, railB: 318, indY: 74, capY: 402,
+          drv: { x: 96, y: 424, w: 250, h: 34 } }
+      : { mon: { x: 40, y: 200, w: 104, h: 330 }, cellX: 200, plate: 50, top: 150, cellH: 112,
+          tap: 252, sw: 330, bus: 396, railA: 470, railB: 556, indY: 112, capY: 590,
+          drv: { x: 260, y: 626, w: 310, h: 52 } };
     const px = mob ? 7 : 9;
     const N = 4;
 
-    /* cells and taps */
     for (let k = 0; k < N; k++) {
       const yc = L.top + k * L.cellH + L.cellH / 2;
-      cellSym(ctx, L.cellX, yc, L.plate, 0.62);
-      lab(ctx, 'k' + (k + 1), L.cellX + L.plate / 2 + (mob ? 2 : 8), yc + 3, 0.26, 'left', px);
+      cellSym(ctx, L.cellX, yc, L.plate, L.cellH * 0.5, 0.62);
+      lab(ctx, 'k' + (k + 1), L.cellX - L.plate / 2 - 8, yc + 3, 0.28, 'right', px);
     }
-    line(ctx, L.cellX, L.top - 16, L.cellX, L.top + N * L.cellH - 16, 0.42);
+    line(ctx, L.cellX, L.top - L.cellH * 0.5, L.cellX, L.top + N * L.cellH - L.cellH * 0.5, 0.45);
     for (let k = 0; k <= N; k++) {
       const y = L.top + k * L.cellH;
       dot(ctx, L.cellX, y, 0.6);
-      line(ctx, L.cellX, y, L.tap, y, 0.42);
-      if (k > 0 && k < N) {
-        line(ctx, L.cellX - 12, y, L.mon.x + L.mon.w, y, 0.2);
-        dot(ctx, L.mon.x + L.mon.w, y, 0.42);
+      line(ctx, L.cellX, y, L.tap, y, 0.45);
+      if (k > 0 && k < N) {                       // sense line into the monitor
+        line(ctx, L.cellX - 14, y, L.mon.x + L.mon.w, y, 0.22);
+        dot(ctx, L.mon.x + L.mon.w, y, 0.45);
       }
     }
-    lab(ctx, mob ? 'stack' : 'stack · n cells in series', L.cellX - 46, L.top - 26, 0.34, 'left', px);
+    lab(ctx, mob ? 'stack' : 'stack · n cells in series', L.cellX - 40, L.top - L.cellH * 0.5 - 12, 0.34, 'left', px);
 
-    /* one selection pair per cell */
+    const off = 26 * s, jog = L.tap + 8;
     for (let k = 0; k < N; k++) {
-      const yTop = L.top + k * L.cellH, yBot = yTop + L.cellH;
-      const t = mosfet(ctx, L.sw, yTop, s, 0.8);
-      line(ctx, L.tap, yTop, t.src[0], yTop, 0.42);
-      line(ctx, t.drn[0], yTop, L.railA, yTop, 0.42);
+      const tapTop = L.top + k * L.cellH, tapBot = tapTop + L.cellH;
+      const yTop = tapTop + off, yBot = tapBot - off;
+      // top switch of the pair: cell + to rail A, jogged in from the tap
+      const t = mosfet(ctx, L.sw, yTop, s, 0.6, false);
+      line(ctx, L.tap, tapTop, jog, tapTop, 0.45);
+      line(ctx, jog, tapTop, jog, yTop, 0.45);
+      line(ctx, jog, yTop, t.src[0], yTop, 0.45);
+      line(ctx, t.drn[0], yTop, L.railA, yTop, 0.45);
       dot(ctx, L.railA, yTop, 0.55);
-      line(ctx, t.gate[0], t.gate[1], t.gate[0], yTop - 32 * s, 0.4);
-      line(ctx, t.gate[0], yTop - 32 * s, L.bus, yTop - 32 * s, 0.4);
-      const b = mosfet(ctx, L.sw, yBot, s, 0.8);
-      line(ctx, L.tap, yBot, b.src[0], yBot, 0.42);
-      hop(ctx, b.drn[0], L.railB, yBot, L.railA, 0.42);
+      line(ctx, t.gate[0], t.gate[1], t.gate[0], yTop - 40 * s, 0.35);
+      line(ctx, t.gate[0], yTop - 40 * s, L.bus, yTop - 40 * s, 0.35);
+      // bottom switch: cell − to rail B
+      const b = mosfet(ctx, L.sw, yBot, s, 0.6, false);
+      line(ctx, L.tap, tapBot, jog, tapBot, 0.45);
+      line(ctx, jog, tapBot, jog, yBot, 0.45);
+      line(ctx, jog, yBot, b.src[0], yBot, 0.45);
+      hop(ctx, b.drn[0], L.railB, yBot, L.railA, 0.45);
       dot(ctx, L.railB, yBot, 0.55);
-      line(ctx, b.gate[0], b.gate[1], b.gate[0], yBot - 32 * s, 0.4);
-      line(ctx, b.gate[0], yBot - 32 * s, L.bus, yBot - 32 * s, 0.4);
+      line(ctx, b.gate[0], b.gate[1], b.gate[0], yBot - 40 * s, 0.35);
+      line(ctx, b.gate[0], yBot - 40 * s, L.bus, yBot - 40 * s, 0.35);
     }
-    line(ctx, L.bus, L.top - 32 * s, L.bus, L.drv.y + L.drv.h / 2, 0.4);
+    line(ctx, L.bus, L.top - 24 * s, L.bus, L.drv.y + L.drv.h / 2, 0.35);
+    line(ctx, L.bus, L.drv.y + L.drv.h / 2, L.drv.x, L.drv.y + L.drv.h / 2, 0.35);
 
-    /* rails, shared inductor, snubber */
-    line(ctx, L.railA, L.indY, L.railA, L.capY + 12, 0.6);
-    line(ctx, L.railB, L.indY, L.railB, L.capY + 12, 0.6);
+    line(ctx, L.railA, L.indY, L.railA, L.capY + 14, 0.65);
+    line(ctx, L.railB, L.indY, L.railB, L.capY + 14, 0.65);
     const len = L.railB - L.railA, r = len / 8;
-    ctx.strokeStyle = hair(0.85); ctx.lineWidth = 1.4;
+    ctx.strokeStyle = hair(0.9); ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 4; i++) ctx.arc(L.railA + r + i * 2 * r, L.indY, r, Math.PI, 0, false);
     ctx.stroke();
-    lab(ctx, mob ? 'L' : 'L · one inductor, shared', L.railA - 10, L.indY - 20, 0.55, mob ? 'left' : 'right', px);
-    // snubber
-    const cx = (L.railA + L.railB) / 2;
-    line(ctx, L.railA, L.capY, cx - 4 * s, L.capY, 0.45);
-    line(ctx, cx + 4 * s, L.capY, L.railB, L.capY, 0.45);
-    ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.4;
+    lab(ctx, mob ? 'L' : 'L · one inductor, shared', L.railA - 12, L.indY - 22, 0.55, 'right', px);
+    lab(ctx, 'A', L.railA - 6, L.indY + 26, 0.3, 'right', px);
+    lab(ctx, 'B', L.railB + 6, L.indY + 26, 0.3, 'left', px);
+
+    const cxm = (L.railA + L.railB) / 2;
+    line(ctx, L.railA, L.capY, cxm - 5 * s, L.capY, 0.45);
+    line(ctx, cxm + 5 * s, L.capY, L.railB, L.capY, 0.45);
+    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(cx - 4 * s, L.capY - 10 * s); ctx.lineTo(cx - 4 * s, L.capY + 10 * s);
-    ctx.moveTo(cx + 4 * s, L.capY - 10 * s); ctx.lineTo(cx + 4 * s, L.capY + 10 * s);
+    ctx.moveTo(cxm - 5 * s, L.capY - 11 * s); ctx.lineTo(cxm - 5 * s, L.capY + 11 * s);
+    ctx.moveTo(cxm + 5 * s, L.capY - 11 * s); ctx.lineTo(cxm + 5 * s, L.capY + 11 * s);
     ctx.stroke();
-    lab(ctx, mob ? 'C' : 'C · snubber', L.railB + 10, L.capY + 4, 0.34, 'left', px);
+    lab(ctx, 'C', L.railB + 12, L.capY + 4, 0.34, 'left', px);
 
-    /* monitor */
-    ctx.strokeStyle = hair(0.3); ctx.lineWidth = 1;
+    ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
     ctx.strokeRect(L.mon.x, L.mon.y, L.mon.w, L.mon.h);
-    lab(ctx, 'cell monitor', L.mon.x + 8, L.mon.y + 18, 0.52, 'left', px);
-    lab(ctx, 'sense lines', L.mon.x + 8, L.mon.y + 32, 0.26, 'left', px);
+    lab(ctx, 'cell monitor', L.mon.x + 8, L.mon.y + 18, 0.55, 'left', px);
+    lab(ctx, 'sense lines', L.mon.x + 8, L.mon.y + 32, 0.28, 'left', px);
+    lab(ctx, 'from every tap', L.mon.x + 8, L.mon.y + 46, 0.22, 'left', px);
 
-    /* gate drive */
-    ctx.strokeStyle = hair(0.3);
     ctx.strokeRect(L.drv.x, L.drv.y, L.drv.w, L.drv.h);
-    lab(ctx, 'gate drive', L.drv.x + 10, L.drv.y + 20, 0.52, 'left', px);
-    lab(ctx, 'one pair enabled at a time', L.drv.x + 10, L.drv.y + 35, 0.26, 'left', px);
+    lab(ctx, 'gate drive', L.drv.x + 10, L.drv.y + 20, 0.55, 'left', px);
+    lab(ctx, 'one pair enabled at a time', L.drv.x + 10, L.drv.y + 34, 0.28, 'left', px);
+  }
 
-    /* notes */
-    const notes = mob
-      ? ['pair k closes on the higher cell: current builds in L,',
-         'then L delivers into the lower cell through its pair.',
-         'cost: two switches conduct per transfer.']
-      : ['A pair closes on the higher cell: current builds in the shared inductor from that cell.',
-         'Open the pair and the inductor delivers the same charge into the lower cell through its pair.',
-         'The inductor does the work of many. The cost is conduction in two switches per transfer,',
-         'and a balancing current set by the cell voltage across the inductance, so it stays small.'];
-    notes.forEach((n, i) => lab(ctx, n, L.noteX, L.noteY + i * (mob ? 15 : 24), 0.4, 'left', px));
+  /* --------------------------------- right: one transfer, two steps */
+  function drawDetail(ctx, W, H, mob, box) {
+    const s = mob ? 0.78 : 1.15;
+    const px = mob ? 7 : 9;
+    const x = box.x, y = box.y, w = box.w, h = box.h;
+    ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+    lab(ctx, 'ONE TRANSFER · TWO STEPS', x + 14, y + 20, 0.5, 'left', px);
+
+    const cellX = x + (mob ? 62 : 96);
+    const topA = y + (mob ? 46 : 62);
+    const cellH = mob ? 84 : 124;
+    const swX = cellX + (mob ? 74 : 118);
+    const railA = x + w * (mob ? 0.6 : 0.62);
+    const railB = x + w * (mob ? 0.78 : 0.78);
+    const indY = y + (mob ? 34 : 46);
+
+    // cells
+    cellSym(ctx, cellX, topA + cellH / 2, mob ? 34 : 52, cellH, 0.65);
+    cellSym(ctx, cellX, topA + cellH * 1.5, mob ? 34 : 52, cellH, 0.65);
+    line(ctx, cellX, topA - cellH * 0.31, cellX, topA + cellH * 2 - cellH * 0.31, 0.45);
+    lab(ctx, 'A · higher', cellX - (mob ? 30 : 44), topA + cellH / 2 - 6, 0.5, 'right', px);
+    lab(ctx, 'B · lower', cellX - (mob ? 30 : 44), topA + cellH * 1.5 - 6, 0.5, 'right', px);
+
+    // rails + inductor
+    line(ctx, railA, indY, railA, y + h - (mob ? 44 : 64), 0.6);
+    line(ctx, railB, indY, railB, y + h - (mob ? 44 : 64), 0.6);
+    const len = railB - railA, r = len / 8;
+    ctx.strokeStyle = hair(0.9); ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) ctx.arc(railA + r + i * 2 * r, indY, r, Math.PI, 0, false);
+    ctx.stroke();
+    lab(ctx, 'L', railA - 8, indY - 10, 0.6, 'right', px);
+
+    // step 1: A's pair closed, current builds in L
+    const aTap = topA, aBot = topA + cellH, off = 30 * s, jog = cellX + 34;
+    const aTop = aTap + off, aBotR = aBot - off;
+    const sa1 = mosfet(ctx, swX, aTop, s, 0.9, true);
+    line(ctx, cellX, aTap, jog, aTap, 0.7);
+    line(ctx, jog, aTap, jog, aTop, 0.7);
+    line(ctx, jog, aTop, sa1.src[0], aTop, 0.7);
+    line(ctx, sa1.drn[0], aTop, railA, aTop, 0.7);
+    arrow(ctx, (sa1.drn[0] + railA) / 2, aTop, 1, 0.85);
+    const sa2 = mosfet(ctx, swX, aBotR, s, 0.9, true);
+    line(ctx, cellX, aBot, jog, aBot, 0.7);
+    line(ctx, jog, aBot, jog, aBotR, 0.7);
+    line(ctx, jog, aBotR, sa2.src[0], aBotR, 0.7);
+    hop(ctx, sa2.drn[0], railB, aBotR, railA, 0.7);
+    arrow(ctx, (sa2.drn[0] + railA) / 2, aBotR, 1, 0.85);
+    lab(ctx, mob ? 'A pair closed' : "A's pair · closed", swX, aTop - 34 * s, 0.62, 'center', px);
+
+    // step 2: B's pair, drawn light and open
+    const bTap = topA + cellH, bBot = topA + cellH * 2;
+    const bTop = bTap + off, bBotR = bBot - off;
+    const sb1 = mosfet(ctx, swX, bTop, s, 0.3, false);
+    line(ctx, cellX, bTap, jog, bTap, 0.32);
+    line(ctx, jog, bTap, jog, bTop, 0.32);
+    line(ctx, jog, bTop, sb1.src[0], bTop, 0.32);
+    line(ctx, sb1.drn[0], bTop, railA, bTop, 0.32);
+    const sb2 = mosfet(ctx, swX, bBotR, s, 0.3, false);
+    line(ctx, cellX, bBot, jog, bBot, 0.32);
+    line(ctx, jog, bBot, jog, bBotR, 0.32);
+    line(ctx, jog, bBotR, sb2.src[0], bBotR, 0.32);
+    hop(ctx, sb2.drn[0], railB, bBotR, railA, 0.32);
+    lab(ctx, mob ? 'B pair open' : "B's pair · open, then closed", swX, bBot + 26 * s, 0.42, 'center', px);
+
+    // the two steps, written under the drawing
+    const ty = y + h - (mob ? 30 : 40);
+    lab(ctx, mob ? '1 · A pair closed: current builds in L.'
+      : "1 · A's pair closed: current builds in L from A, and L stores it.", x + 14, ty, 0.5, 'left', px);
+    lab(ctx, mob ? '2 · then B pair closes: L delivers into B.'
+      : "2 · A's pair opens, B's pair closes: L delivers that charge into B.", x + 14, ty + (mob ? 14 : 18), 0.5, 'left', px);
   }
 
   const wrap = (mob) => (ctx, W, H) => {
     ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
-    draw(ctx, W, H, mob);
+    if (mob) {
+      drawSchematic(ctx, W, H, true);
+      drawDetail(ctx, W, H, true, { x: 8, y: 470, w: W - 16, h: 290 });
+    } else {
+      drawSchematic(ctx, W, H, false);
+      drawDetail(ctx, W, H, false, { x: 660, y: 96, w: 500, h: 400 });
+    }
   };
   plate(cv, {
-    desk: { W: 1200, H: 640, draw: wrap(false), regions: () => [] },
-    mob: { W: 400, H: 560, draw: wrap(true), regions: () => [] },
+    desk: { W: 1200, H: 700, draw: wrap(false), regions: () => [] },
+    mob: { W: 400, H: 800, draw: wrap(true), regions: () => [] },
   }, () => {});
 })();

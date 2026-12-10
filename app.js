@@ -335,29 +335,19 @@ const MENTORS = [
     id: 'srikar',
     name: 'Srikar Srinath',
     cred: 'Research guide · Staff Applied Research Scientist in AI, Xero Inc. BS Electrical Engineering, MIT; MS, PhD Astronomy.',
-    quotes: [
-      'His motivating premise was right, and it is the premise that matters for systems research generally: data movement, not arithmetic, dominates the energy budget of modern inference.',
-      'He had misattributed the end of transistor scaling to an atomic-size limit rather than to power density ... Rather than be fazed or discouraged, he went back to the drawing board.',
-      'I have mentored Anshul since his 11th standard days ... His proposals have spanned AI, algorithms, quantum computing, semiconductors, and battery technology.',
-    ],
+    excerpt: 'His motivating premise was right, and it is the premise that matters for systems research generally: data movement, not arithmetic, dominates the energy budget of modern inference.',
   },
   {
     id: 'arjun',
     name: 'Arjun Bose',
     cred: 'Manager, battery lab · Lead Battery Testing & Validation Engineer, Pravaig Energy. B.Tech Mechanical, EGMP IIM Bangalore.',
-    quotes: [
-      'Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing. When a test profile failed or a thermal boundary was approached, he didn\u2019t simply log the error and wait for instructions.',
-      'A defining example of his capability was his work on a 600V battery pack designed specifically for a UAV glider with Vertical Take-Off and Landing.',
-      'I frequently found him in the lab late into the night, iterating on his scripts, refining the test parameters, and running the cycles again until the data aligned with the physical reality of the hardware.',
-    ],
+    excerpt: 'Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing.',
   },
   {
     id: 'srini',
     name: 'Srinivas Katta',
     cred: 'Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU',
-    quotes: [
-      'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more.',
-    ],
+    excerpt: 'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer.',
   },
 ];
 
@@ -559,7 +549,6 @@ aimcOut.idle();
 let phase = 0;
 const standCanvases = [...document.querySelectorAll('.stand canvas')];
 const quoteEls = [...document.querySelectorAll('.stand .quote')];
-const qIndex = [0, 0, 0];
 
 function paintStands() {
   standCanvases.forEach((c, i) => drawStand(c, i, phase));
@@ -568,17 +557,22 @@ function paintStands() {
 }
 requestAnimationFrame(paintStands);
 
-quoteEls.forEach((el, i) => {
-  el.textContent = MENTORS[i].quotes[0];
+/* one static excerpt per person: no rotation, no swap, nothing to reflow.
+   The excerpt block is measured once and the tallest height is reserved on
+   all three cards, so the row cannot move at any width. */
+quoteEls.forEach((el, i) => { el.textContent = MENTORS[i].excerpt; });
+let quoteResizeT = 0;
+function reserveQuoteHeight() {
+  quoteEls.forEach((el) => { el.style.minHeight = '0px'; });
+  const tallest = quoteEls.reduce((m, el) => Math.max(m, el.offsetHeight), 0);
+  quoteEls.forEach((el) => { el.style.minHeight = tallest + 'px'; });
+}
+reserveQuoteHeight();
+document.fonts?.ready.then(reserveQuoteHeight);
+addEventListener('resize', () => {
+  clearTimeout(quoteResizeT);
+  quoteResizeT = setTimeout(reserveQuoteHeight, 120);
 });
-setInterval(() => {
-  quoteEls.forEach((el, i) => {
-    const qs = MENTORS[i].quotes;
-    if (qs.length < 2) return;
-    qIndex[i] = (qIndex[i] + 1) % qs.length;
-    el.textContent = qs[qIndex[i]];
-  });
-}, 7000);
 
 /* letter modal */
 const modal = document.getElementById('letter');
