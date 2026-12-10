@@ -12473,17 +12473,19 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   var CONTENT = JSON.parse(site_default);
   var STATIONS = [
     {
-      id: "arrival",
-      nav: "Arrival",
+      id: "card",
+      nav: "Degree",
+      planet: "ANSHUL",
       kicker: CONTENT.stations.arrival.kicker,
-      title: "A world of things I built",
-      line: "Eight stops on one street. Walk forward.",
-      note: "Eight stops on one street: the battery lab at Pravaig, the room where CC the companion robot lives, the drone that maps space, the memristor board, and the schools that came before all of it. Everything here comes from my CV, my mentors' letters and my own project notes. No number is rounded up and nothing is invented.",
+      title: "Anshul Ashish Krishnaswamy",
+      line: "B.Tech (Hons), Computer Science and Cyber Security.",
+      note: "Seven worlds, one for each thing I built. Click the card to enter, or pick a world below.",
       cam: { x: 0, y: 2.2, z: 20.5, yaw: 0, pitch: 0.06, fov: 68 }
     },
     {
       id: "pravaig",
       nav: "Pravaig",
+      planet: "KERAVNOS-7b",
       kicker: CONTENT.stations.pravaig.kicker,
       title: "Pravaig Energy",
       line: "The Veer pulls in. The battery lab is behind it.",
@@ -12493,6 +12495,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "machani",
       nav: "Machani",
+      planet: "TALOS-3c",
       kicker: CONTENT.stations.machani.kicker,
       title: "Machani Robotics",
       line: "CC, the companion robot, in its room.",
@@ -12502,6 +12505,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "slam",
       nav: "SLAM",
+      planet: "DAIDALOS-9b",
       kicker: CONTENT.stations.slam.kicker,
       title: "The mapping drone",
       line: "The map it built, flown as it was exported.",
@@ -12511,6 +12515,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "pcb",
       nav: "Memristors",
+      planet: "MNEMOSYNE-4a",
       kicker: CONTENT.stations.pcb.kicker,
       title: "The analog compute unit",
       line: "One board, far off. Tap a part to go in.",
@@ -12520,6 +12525,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "nafl",
       nav: "NAFL",
+      planet: "PAIDEIA-2c",
       kicker: CONTENT.stations.nafl.kicker,
       title: "National Academy for Learning",
       line: "Where the physics conversations started.",
@@ -12529,6 +12535,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "rvu",
       nav: "RVU",
+      planet: "AKADEMIA-5b",
       kicker: CONTENT.stations.rvu.kicker,
       title: "RV University",
       line: "Four years, and the memristor research lives here.",
@@ -12538,6 +12545,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "iisc",
       nav: "Onnes",
+      planet: "KRYOS-6d",
       kicker: CONTENT.stations.iisc.kicker,
       title: "Four kelvin",
       line: "A cryostat, opened up. Liquid helium boiling at 4.2 K, and the wall that keeps it there.",
@@ -12571,11 +12579,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     // ---- Arrival
     {
       id: "srini",
-      label: "Srini uncle",
+      label: "Srinivas Katta",
       at: [3.4, 2, 47],
       station: 0,
-      title: "Srinivas Katta",
-      meta: "Srini uncle \xB7 the person who put me onto this",
+      title: "Srinivas Katta, BA LLB, NLSIU; co-founder, Indus Law, Hissa",
+      meta: "The person who put me onto this",
       body: "There is no letter of recommendation from him on file, so there is no quote here. I looked in the Drive folder I share, both mailboxes and my notes. If a letter exists, it has not reached me."
     },
     // ---- Pravaig
@@ -12662,7 +12670,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       at: [3, 1.9, 61],
       station: 1,
       title: "Arjun Bose, who ran the lab",
-      meta: "My manager at Pravaig",
+      meta: "My manager in the battery lab \xB7 lead battery testing and validation, Pravaig Energy",
       body: "The engineer standing at the bench is Arjun, who led battery testing and validation at Pravaig and was my manager.",
       letter: LETTER_ARJUN
     },
@@ -12810,7 +12818,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       at: [-7.6, 2.4, 224.5],
       station: 4,
       title: "Srikar Srinath, who took the proposal apart",
-      meta: "Uncle and mentor \xB7 AI research scientist",
+      meta: "My research guide \xB7 Staff Applied Research Scientist in AI, Xero Inc.",
       body: "He has mentored me since 11th standard, and he read the analog in-memory compute proposal hard: the premise held, the fabrication plan did not. The second round of that proposal is the work on this board.",
       letter: LETTER_SRIKAR,
       cam: { x: -6.4, y: 2.6, z: 220.4, yaw: 0.3, pitch: -0.04, fov: 34 }
@@ -13678,6 +13686,46 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   function screenSpots() {
     return lastSpots;
   }
+  function backdrop(ctx, w2, h2, horizon, station, time) {
+    const reach = Math.min(w2, h2);
+    const nebs = [
+      [w2 * 0.2, horizon * 0.4, reach * 0.6, "rgba(96, 116, 190, 0.085)"],
+      [w2 * 0.8, horizon * 0.26, reach * 0.44, "rgba(196, 132, 96, 0.06)"],
+      [w2 * 0.56, horizon * 0.64, reach * 0.5, "rgba(92, 164, 150, 0.05)"]
+    ];
+    for (const [x2, y, r, c] of nebs) {
+      const g = ctx.createRadialGradient(x2, y, 0, x2, y, r);
+      g.addColorStop(0, c);
+      g.addColorStop(0.55, c.replace(/[\d.]+\)$/, "0.028)"));
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w2, horizon + 40);
+    }
+    let seed = 9173 + station * 131;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const drift = time * 1.4 % w2;
+    for (let i = 0; i < 210; i++) {
+      const x2 = (rnd() * w2 + drift * (0.25 + rnd() * 0.75)) % w2;
+      const y = rnd() * horizon * 0.97;
+      const m = rnd();
+      const a = 0.1 + m * 0.55;
+      const r = m > 0.95 ? 1.6 : m > 0.82 ? 1.05 : 0.65;
+      ctx.fillStyle = `rgba(232, 236, 244, ${a})`;
+      ctx.beginPath();
+      ctx.arc(x2, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (m > 0.975) {
+        ctx.strokeStyle = `rgba(232, 236, 244, ${a * 0.45})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x2 - 5, y);
+        ctx.lineTo(x2 + 5, y);
+        ctx.moveTo(x2, y - 5);
+        ctx.lineTo(x2, y + 5);
+        ctx.stroke();
+      }
+    }
+  }
   function drawStation(ctx, w2, h2, station, time, dpr, quality = 1, form = "phone") {
     LIGHT = station === 5 || station === 6 ? LIGHT_FRONT : LIGHT_DEFAULT;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -13689,6 +13737,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     sky.addColorStop(1, "rgba(7,7,8,0)");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w2, horizon);
+    backdrop(ctx, w2, h2, horizon, station, time);
     const haze = ctx.createLinearGradient(0, horizon - h2 * 0.22, 0, horizon + h2 * 0.1);
     haze.addColorStop(0, "rgba(20,21,24,0)");
     haze.addColorStop(0.55, "rgba(32,34,39,0.6)");
@@ -14420,17 +14469,42 @@ void main(){
         ro2.disconnect();
       };
     }, [open, expanded, form]);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-root", "data-form": form, style: { ["--pw-accent"]: ACCENTS[station] }, children: [
+    const isCard = station === 0;
+    const enterSpace = import_react30.default.useCallback(() => {
+      haptic(14);
+      const pick = 1 + Math.floor(Math.random() * (STATIONS.length - 1));
+      goTo(pick);
+    }, [goTo]);
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: `pw-root${isCard ? " is-card" : ""}`, "data-form": form, style: { ["--pw-accent"]: ACCENTS[station] }, children: [
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-top", children: [
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-name", children: CONTACT.name }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-sub", children: "Computer Science & Cyber Security \xB7 RV University, Bengaluru" })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-hud", children: [
+        isCard ? null : /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-planet", children: current.planet }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-kicker", children: current.kicker }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("h1", { className: "pw-title", children: current.title }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-line", children: current.line })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-frame", children: [
+        isCard ? /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-card-layer", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: "pw-card", onClick: enterSpace, "aria-label": "Enter the worlds", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-eyebrow", children: CONTACT.place }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-name", children: CONTACT.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-degree", children: "B.Tech (Hons), Computer Science and Cyber Security" }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-school", children: "RV University, Bengaluru \xB7 2023 - 2027" }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-rule", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "anshulkrishnaswamy100@gmail.com" }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "in/anshulkrish \xB7 anshulkrishnaswamy" }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-langs", children: CONTENT.languages.map((l2) => l2.name).join(" \xB7 ") }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-enter", children: "Click to enter" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-card-worlds", children: STATIONS.slice(1).map((st3, i) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pw-dot", onClick: () => goTo(i + 1), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: st3.planet }) }) }, st3.id)) }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-card-list", children: HOTSPOTS.filter((h2) => h2.station === 0).map((hs2) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: `pw-item${selected === hs2.id ? " is-on" : ""}`, onClick: () => select(hs2), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-name", children: hs2.label }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-line", children: hs2.title })
+          ] }) }, hs2.id)) })
+        ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-stage", ref: stageRef, children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
             "canvas",
@@ -14551,24 +14625,13 @@ void main(){
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-body", children: [
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-intro", children: current.note }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("h2", { className: "pw-h2", children: [
-          current.title,
-          ": what to open"
+          "Inside ",
+          current.title
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-list", children: mine.map((hs2) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: `pw-item${selected === hs2.id ? " is-on" : ""}`, onClick: () => select(hs2), children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-name", children: hs2.label }),
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-line", children: hs2.title })
         ] }) }, hs2.id)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("h2", { className: "pw-h2", children: "Also on the CV" }),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-also", children: ALSO.map((a) => /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-name", children: a.name }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-role", children: a.role }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-line", children: a.line })
-        ] }, a.name)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("h2", { className: "pw-h2", children: "Languages" }),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-also", children: CONTENT.languages.map((l2) => /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-name", children: l2.name }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-role", children: l2.level })
-        ] }, l2.name)) }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("h2", { className: "pw-h2", children: "Certifications" }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-also", children: CONTENT.certifications.map((c) => /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("li", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-also-name", children: c.name }),
