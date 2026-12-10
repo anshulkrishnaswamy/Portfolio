@@ -453,8 +453,20 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
 h2, h1 { text-shadow: 0 1px 24px rgba(0, 0, 0, 0.55); }
 footer {
   scroll-margin-top: 96px;
-  background: linear-gradient(180deg, rgba(27, 28, 31, 0.85), rgba(8, 9, 11, 0.95));
-  border-top: 1px solid var(--conc-line);
+  /* the footer is the same material as everything else: one crop, one tint, one scrim, no seam where
+     it meets the starfield and no bright line at its top edge */
+  border-top: 0;
+  background-color: #0b0c10;
+  background-image:
+    linear-gradient(180deg, rgba(11, 14, 18, 0.80), rgba(9, 12, 16, 0.86)),
+    url("assets/concrete-slab.jpg");
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  background-clip: padding-box;
+  /* the material rises out of the starfield rather than starting on a line */
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 1) 96px);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 1) 96px);
 }
 .credit { margin-top: 34px; font-size: 10px; letter-spacing: 0.04em; color: rgba(154, 163, 178, 0.65); }
 
