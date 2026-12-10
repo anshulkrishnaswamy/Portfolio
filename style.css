@@ -187,6 +187,7 @@ h2 {
   letter-spacing: -0.03em;
 }
 .hero .sub {
+  color: #b7bec9;
   display: flex;
   flex-wrap: wrap;
   gap: 10px 26px;
@@ -196,6 +197,7 @@ h2 {
   letter-spacing: 0.03em;
 }
 .hero .scroll-cue {
+  color: #aab2bf;
   margin-top: 44px;
   font-size: 9.5px;
   letter-spacing: 0.26em;
@@ -384,5 +386,6 @@ footer {
   .pin-degree { max-width: none; }
   .hero { min-height: auto; padding: 96px 0 48px; }
   .hero h1 { font-size: clamp(30px, 9.4vw, 44px); line-height: 1.02; }
-  .sub { gap: 4px; }
+  .sub {
+  color: #b7bec9; gap: 4px; }
 }
