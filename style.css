@@ -402,15 +402,13 @@ footer {
   color: rgba(154, 163, 178, 0.8);
 }
 
-/* the second register: Greek planet name beside the real title */
-h2 .greek {
-  font-size: 0.34em;
-  letter-spacing: 0.22em;
+/* the second register: a small Greek name above the real title */
+.epithet {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(154, 163, 178, 0.85);
-  vertical-align: 0.9em;
-  margin-left: 0.7em;
-  white-space: nowrap;
+  color: rgba(154, 163, 178, 0.9);
 }
 .repo {
   display: inline-block;
