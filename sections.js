@@ -511,429 +511,63 @@ if (slamEl && slamRead) {
   slamOut.idle();
 }
 
-/* ------------------------------------------------------------------ Kryos */
-const KRYOS = {
-  overwrap: {
-    t: 'The composite',
-    b: 'The pressure load is carried by filament-wound composite: hoop windings take the circumferential stress, helical windings take the axial load and run it into the domes. Winding angle is set by the stress ratio at each station, which is why the pattern changes from cylinder to dome.',
-    arch: 'Constraint: the wall that holds the pressure is also the path that conducts heat into the cryogen, so every layer added for strength is paid for in boil-off.',
+/* --------------------------------------------------- Kryos: stage sequence */
+const SEQ = {
+  booster: {
+    t: 'First stage',
+    b: 'The largest propellant mass leaves first, because it is the mass that costs the most to carry. A first stage is built around thrust rather than efficiency: dense propellant, high flow, and a structure sized by the loads of holding the whole stack up at ignition.',
+    arch: 'Trade-off: the stage that does most of the work is also the one thrown away lowest, where throwing it away is cheapest.',
   },
-  liner: {
-    t: 'The liner',
-    b: 'A thin liner inside the composite is the permeation barrier. The resin alone leaks, and a cryogen finds every path through it. The liner is what actually touches the fluid, so it sees the full thermal cycle from ambient to cold on every fill.',
-    arch: 'Constraint: the liner has to stay ductile at cryogenic temperature and survive repeated cycling, which is the failure mode the whole stack is designed around.',
+  core: {
+    t: 'Second stage',
+    b: 'Once the vehicle is above the densest part of the atmosphere the engine can be tuned for altitude and the propellant can be lighter. Each staging is a step change in the vehicle rather than a smooth ramp: mass leaves, thrust drops, efficiency rises.',
+    arch: 'Constraint: staging pays only if the mass removed exceeds the mass of the structure, engines and separation hardware that leave with it.',
   },
-  insulation: {
-    t: 'The insulation',
-    b: 'Between the fluid and ambient sits the resistance: multilayer insulation in vacuum, a stack of reflective layers separated by spacers, with the penetrations and supports designed as thermal breaks rather than afterthoughts.',
-    arch: 'Trade-off: more insulation lowers boil-off and adds mass and diameter. On anything that flies, those two are paid against each other on every mission.',
+  cryo: {
+    t: 'The cryogenic stage',
+    b: 'The last stage is where cryogenic propellant earns its keep. Specific impulse is highest for the coldest, lightest propellants, and the upper stage is the one that has to make the final velocity with the least propellant left. It is also the stage that coasts: a long wait before the burn that circularises or departs, which means the propellant has to be kept, not just carried.',
+    arch: 'Trade-off: liquid hydrogen is bulky, so tanks and structure grow, and a cryogen that sits for hours boils off unless it is insulated, vented and managed. Restart needs the engine chilled again from a tank that has been sitting in vacuum.',
   },
-  vent: {
-    t: 'The vent',
-    b: 'No insulation is perfect and no cryogenic tank is closed. A relief path sets the pressure the vessel holds and the rate at which it loses its contents, and the boil-off gas is either dumped or recovered.',
-    arch: 'Constraint: the relief path is a hole in the insulation by definition, so it is a thermal and a structural decision at once.',
-  },
-  supports: {
-    t: 'The supports',
-    b: 'The tank has to be held by something, and every support is a thermal short across the insulation. Supports are made long and thin, in low-conductivity material, so that stiffness and heat leak can be traded deliberately.',
-    arch: 'Constraint: the structure that carries the load is the structure that conducts heat in, so the mount is part of the thermal design.',
-  },
-  cycle: {
-    t: 'The cycle',
-    b: 'What the tank is for is thermodynamic. A quasi-static cycle gives the work the cold is worth and the heat transfer rates that set how fast the fluid leaves; the Carnot limit is the ceiling that every real component is measured against.',
-    arch: 'Constraint: boil-off is the standing cost of holding a cryogen, so insulation mass, vent rate and mission duration are one calculation, not three.',
+  sequence: {
+    t: 'The sequence',
+    b: 'Chilldown brings the plumbing and the engine down to temperature with the propellant itself, before anything is ignited. Pressurisation holds the tanks at the pressure the feed needs, topping replaces what boiled away during the wait, ignition starts the engine and release hands the vehicle to thrust.',
+    arch: 'Constraint: every phase before release exists to make the first second of thrust predictable, and each one costs propellant that is not available to the flight.',
   },
 };
 
-function kryosLayers(ctx, x0, x1, cy, R) {
-  const rx = R * 0.44;
-  ctx.beginPath();
-  ctx.moveTo(x0, cy - R);
-  ctx.lineTo(x1, cy - R);
-  ctx.ellipse(x1, cy, rx, R, 0, -Math.PI / 2, Math.PI / 2, false);
-  ctx.lineTo(x0, cy + R);
-  ctx.ellipse(x0, cy, rx, R, 0, Math.PI / 2, Math.PI * 1.5, false);
-  ctx.closePath();
-}
+const SEQ_PHASES = [
+  ['CHILLDOWN', 0.00, 0.16],
+  ['PRESSURISATION', 0.16, 0.32],
+  ['TOPPING', 0.32, 0.50],
+  ['IGNITION', 0.50, 0.62],
+  ['RELEASE', 0.62, 1.00],
+];
 
-function drawKryos(ctx, W, H) {
-  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
-  const label = (s, x, y, a = 0.8, align = 'left', px = 10) => {
-    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
-    ctx.fillText(s, x, y);
-  };
-  ctx.fillStyle = '#04060b';
-  ctx.fillRect(0, 0, W, H);
-
-  const x0 = W * 0.28, x1 = W * 0.70, cy = H * 0.44, R = H * 0.19;
-
-  /* ---- support skirt, behind the tank so it reads as a cradle */
-  const by = H * 0.70, sx = x0 - R * 0.28, sy = cy + R * 0.62;
-  ctx.beginPath();
-  ctx.moveTo(sx - 44, sy); ctx.lineTo(sx + 44, sy);
-  ctx.lineTo(sx + 58, by); ctx.lineTo(sx - 30, by);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
-  ctx.strokeStyle = hair(0.42); ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
-  for (let i = 1; i < 6; i++) {
-    const f = i / 6;
-    ctx.beginPath();
-    ctx.moveTo(sx - 44 + 14 * f, sy + (by - sy) * f);
-    ctx.lineTo(sx + 44 - 14 * f, sy + (by - sy) * f);
-    ctx.stroke();
-  }
-  // base datum
-  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(W * 0.06, by + 10); ctx.lineTo(W * 0.94, by + 10); ctx.stroke();
-  for (let x = W * 0.06; x < W * 0.94; x += 16) {
-    ctx.beginPath(); ctx.moveTo(x, by + 10); ctx.lineTo(x - 7, by + 19); ctx.stroke();
-  }
-
-  /* ---- lower half: external winding */
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(9,13,19,0.97)';
-  ctx.fillRect(0, cy, W, H - cy);
-  for (let k = -H; k < W + H; k += 20) {
-    ctx.strokeStyle = hair(0.13); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(k, cy); ctx.lineTo(k + H * 0.5, H); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(k, cy); ctx.lineTo(k - H * 0.5, H); ctx.stroke();
-  }
-  // hoop windings: bands across the cylinder
-  for (let x = x0; x < x1; x += 26) {
-    ctx.strokeStyle = hair(0.07); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x, H); ctx.stroke();
-  }
-  ctx.restore();
-
-  /* ---- upper half: section through the wall */
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip();
-  ctx.fillStyle = 'rgba(10,14,21,0.92)';
-  ctx.fillRect(0, 0, W, cy);
-  const bands = [
-    { w: 30, c: 'rgba(96,120,152,0.40)', dash: [7, 3] },   // multilayer insulation
-    { w: 18, c: 'rgba(176,198,228,0.50)' },                // composite overwrap
-    { w: 5, c: 'rgba(120,180,235,0.85)' },                 // liner
-  ];
-  for (const b of bands) {
-    kryosLayers(ctx, x0, x1, cy, R);
-    ctx.setLineDash(b.dash || []);
-    ctx.lineWidth = b.w; ctx.strokeStyle = b.c;
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.lineWidth = 1; ctx.strokeStyle = hair(0.35); ctx.stroke();
-  ctx.restore();
-
-  /* ---- fluid */
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  const surf = cy + R * 0.06;
-  const grad = ctx.createLinearGradient(0, surf, 0, cy + R);
-  grad.addColorStop(0, 'rgba(90,160,220,0.20)');
-  grad.addColorStop(1, 'rgba(40,90,150,0.34)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(x0 - R, surf, x1 - x0 + 2 * R, R);
-  ctx.strokeStyle = 'rgba(150,210,255,0.55)'; ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (let x = x0 - R; x <= x1 + R; x += 4) {
-    const y = surf + Math.sin(x * 0.06) * 2.2;
-    x === x0 - R ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-  // ribs inside the fluid: the inner tank structure
-  ctx.strokeStyle = hair(0.06); ctx.lineWidth = 1;
-  for (let x = x0; x < x1; x += 34) {
-    ctx.beginPath(); ctx.moveTo(x, surf); ctx.lineTo(x, cy + R); ctx.stroke();
-  }
-  ctx.restore();
-
-  /* ---- bosses and vent stack */
-  const boss = (bx, dir) => {
-    ctx.fillStyle = 'rgba(176,198,228,0.30)';
-    ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-    ctx.fillRect(bx - 5, cy - 13, 10, 26);
-    ctx.strokeRect(bx - 5, cy - 13, 10, 26);
-    ctx.beginPath();
-    ctx.moveTo(bx, cy - 13); ctx.lineTo(bx + dir * 26, cy - 13);
-    ctx.lineTo(bx + dir * 26, cy - 22); ctx.lineTo(bx, cy - 22);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(176,198,228,0.22)'; ctx.fill();
-    ctx.strokeStyle = hair(0.45); ctx.stroke();
-  };
-  boss(x0 - R * 0.44 + 2, -1);
-  boss(x1 + R * 0.44 - 2, 1);
-
-  // vent line up from the right boss to a relief valve
-  const vx = x1 + R * 0.44 + 22, vy = cy - 22;
-  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(vx, vy - 74); ctx.stroke();
-  const rvY = vy - 96;
-  ctx.beginPath(); ctx.arc(vx, rvY, 11, 0, 7);
-  ctx.fillStyle = 'rgba(10,14,21,0.9)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,190,110,0.85)'; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(vx - 5, rvY + 4); ctx.lineTo(vx, rvY - 5); ctx.lineTo(vx + 5, rvY + 4);
-  ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(vx, vy - 74); ctx.lineTo(vx, rvY + 11); ctx.stroke();
-
-  /* ---- heat leak arrows */
-  const arrow = (x, y, len) => {
-    ctx.strokeStyle = 'rgba(255,150,110,0.75)'; ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(x, y - len); ctx.lineTo(x, y); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x - 4, y - 6); ctx.lineTo(x, y); ctx.lineTo(x + 4, y - 6);
-    ctx.stroke();
-  };
-  arrow(x0 + (x1 - x0) * 0.18, cy - R - 6, 30);
-  arrow(x0 + (x1 - x0) * 0.50, cy - R - 6, 30);
-  arrow(x0 + (x1 - x0) * 0.82, cy - R - 6, 30);
-
-  /* ---- dimensions */
-  const dimY = cy - R - 62;
-  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x0 - R * 0.44, dimY); ctx.lineTo(x1 + R * 0.44, dimY);
-  ctx.moveTo(x0 - R * 0.44, dimY - 5); ctx.lineTo(x0 - R * 0.44, dimY + 5);
-  ctx.moveTo(x1 + R * 0.44, dimY - 5); ctx.lineTo(x1 + R * 0.44, dimY + 5);
-  ctx.stroke();
-  label('L', (x0 + x1) / 2, dimY - 8, 0.42, 'center');
-  // diameter dimension at the right
-  const dx = x1 + R * 0.44 + 64;
-  ctx.beginPath();
-  ctx.moveTo(dx, cy - R); ctx.lineTo(dx, cy + R);
-  ctx.moveTo(dx - 5, cy - R); ctx.lineTo(dx + 5, cy - R);
-  ctx.moveTo(dx - 5, cy + R); ctx.lineTo(dx + 5, cy + R);
-  ctx.stroke();
-  label('Ø', dx + 8, cy + 4, 0.42, 'left');
-
-  /* ---- wall detail */
-  const bx = W * 0.06, byy = H * 0.79, bw = W * 0.13;
-  const rows = [
-    ['MLI', 0.34, 'rgba(96,120,152,0.40)'],
-    ['CFRP', 0.46, 'rgba(176,198,228,0.50)'],
-    ['LINER', 0.70, 'rgba(120,180,235,0.85)'],
-  ];
-  label('WALL BUILD-UP', bx, byy - 14, 0.42, 'left', 9);
-  rows.forEach(([nm, a, c], i) => {
-    const y = byy + i * 20;
-    ctx.fillStyle = c; ctx.fillRect(bx, y, bw, 12);
-    ctx.strokeStyle = hair(0.22); ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, 11);
-    label(nm, bx + bw + 8, y + 9, 0.5, 'left', 9);
-  });
-
-  /* ---- heat leak legend */
-  const lx = W * 0.58, ly = H * 0.775;
-  label('HEAT LEAK PATHS', lx, ly - 16, 0.42, 'left', 9);
-  [['CONDUCTION · SUPPORTS', 0], ['RADIATION · INSULATION', 1], ['PENETRATION · VENT', 2]].forEach(([t], i) => {
-    const y = ly + i * 18;
-    ctx.strokeStyle = 'rgba(255,150,110,0.6)'; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.moveTo(lx, y - 4); ctx.lineTo(lx + 18, y - 4); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(lx + 18, y - 8); ctx.lineTo(lx + 22, y - 4); ctx.lineTo(lx + 18, y);
-    ctx.stroke();
-    label(t, lx + 30, y, 0.5, 'left', 9);
-  });
-
-  /* ---- margin annotation, same register as the swarm plate */
-  const marks = [
-    ['insulation', [x0 + (x1 - x0) * 0.30, cy - R + 4], 'left', 0.18, 'MULTILAYER INSULATION'],
-    ['liner', [x0 + (x1 - x0) * 0.30, cy + R * 0.30], 'left', 0.34, 'LINER · PERMEATION BARRIER'],
-    ['supports', [sx + 6, by - 12], 'left', 0.50, 'SUPPORT · THERMAL BREAK'],
-    ['overwrap', [x0 + (x1 - x0) * 0.66, cy - R * 0.45], 'right', 0.18, 'FILAMENT-WOUND OVERWRAP'],
-    ['vent', [vx, rvY], 'right', 0.34, 'RELIEF PATH · BOIL-OFF'],
-    ['cycle', [x1 + R * 0.44, cy + R * 0.55], 'right', 0.50, 'QUASI-STATIC CYCLE · CARNOT LIMIT'],
-  ];
-  const anchors = [];
-  marks.forEach(([id, p, side, yf, text]) => {
-    const x = side === 'left' ? 16 : W - 16;
-    const y = Math.round(H * yf);
-    const tx = side === 'left' ? x + 6 : x - 6;
-    ctx.strokeStyle = hair(0.34); ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(tx, y - 4); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 1); ctx.stroke();
-    ctx.fillStyle = hair(0.9);
-    ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, 7); ctx.fill();
-    label(text, tx, y, 0.82, side === 'left' ? 'left' : 'right', 10);
-    anchors.push({ id, x: p[0], y: p[1] });
-  });
-
-  return anchors;
-}
-
-function drawKryosM(ctx, W, H) {
-  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
-  const label = (s, x, y, a = 0.8, align = 'left', px = 9) => {
-    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
-    ctx.fillText(s, x, y);
-  };
-  ctx.fillStyle = '#04060b';
-  ctx.fillRect(0, 0, W, H);
-
-  const x0 = 88, x1 = 312, cy = 215, R = 84;
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(9,13,19,0.97)';
-  ctx.fillRect(0, cy, W, H - cy);
-  for (let k = -H; k < W + H; k += 14) {
-    ctx.strokeStyle = hair(0.13); ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(k, cy); ctx.lineTo(k + H * 0.4, H); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(k, cy); ctx.lineTo(k - H * 0.4, H); ctx.stroke();
-  }
-  ctx.restore();
-
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip();
-  ctx.fillStyle = 'rgba(10,14,21,0.92)';
-  ctx.fillRect(0, 0, W, cy);
-  for (const [w, c, dash] of [[16, 'rgba(96,120,152,0.40)', [2, 3]], [9, 'rgba(176,198,228,0.50)', null], [3, 'rgba(120,180,235,0.85)', null]]) {
-    kryosLayers(ctx, x0, x1, cy, R);
-    ctx.setLineDash(dash || []);
-    ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.lineWidth = 1; ctx.strokeStyle = hair(0.35); ctx.stroke();
-  ctx.restore();
-
-  ctx.save();
-  kryosLayers(ctx, x0, x1, cy, R);
-  ctx.clip();
-  const surf = cy + R * 0.08;
-  const g = ctx.createLinearGradient(0, surf, 0, cy + R);
-  g.addColorStop(0, 'rgba(90,160,220,0.20)');
-  g.addColorStop(1, 'rgba(40,90,150,0.34)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, surf, W, R);
-  ctx.strokeStyle = 'rgba(150,210,255,0.55)'; ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = x0 - R; x <= x1 + R; x += 4) {
-    const y = surf + Math.sin(x * 0.08) * 1.8;
-    x === x0 - R ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-  ctx.restore();
-
-  // vent
-  const vx = x1 + R * 0.44 + 14, vy = cy - 16;
-  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(vx, vy - 40); ctx.stroke();
-  ctx.beginPath(); ctx.arc(vx, vy - 48, 7, 0, 7);
-  ctx.fillStyle = 'rgba(10,14,21,0.9)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,190,110,0.85)'; ctx.lineWidth = 1.2; ctx.stroke();
-
-  // skirt
-  const sx = x0 - R * 0.30, sy = cy + R * 0.92, by = cy + R + 30;
-  ctx.beginPath();
-  ctx.moveTo(sx - 14, sy - 4); ctx.lineTo(sx + 16, sy - 4);
-  ctx.lineTo(sx + 24, by); ctx.lineTo(sx - 7, by);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(150,172,205,0.12)'; ctx.fill();
-  ctx.strokeStyle = hair(0.45); ctx.lineWidth = 1; ctx.stroke();
-
-  // one row of three labels under the drawing
-  const rows = [
-    ['OVERWRAP', 'pressure in the composite', [(x0 + x1) / 2, cy - R * 0.55]],
-    ['LINER', 'permeation barrier', [x0 + (x1 - x0) * 0.30, cy + R * 0.35]],
-    ['INSULATION', 'resistance to ambient', [x0 + (x1 - x0) * 0.62, cy - R + 4]],
-  ];
-  rows.forEach(([a, b, pt], i) => {
-    const y = 348 + i * 54;
-    ctx.strokeStyle = hair(0.34); ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(pt[0], pt[1]); ctx.lineTo(26, y + 4); ctx.stroke();
-    ctx.fillStyle = hair(0.9);
-    ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.8, 0, 7); ctx.fill();
-    ctx.strokeStyle = hair(0.18); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(26, y + 8); ctx.lineTo(W - 26, y + 8); ctx.stroke();
-    label(a, 26, y, 0.82, 'left', 9);
-    label(b, 26, y + 22, 0.5, 'left', 9);
-  });
-
-  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 0.8;
-  ctx.beginPath(); ctx.moveTo(vx, vy - 48); ctx.lineTo(W - 26, 300 - 4); ctx.stroke();
-  label('RELIEF PATH · BOIL-OFF', W - 26, 300, 0.62, 'right', 9);
-  return [
-    { id: 'overwrap', x: (x0 + x1) / 2, y: cy - R * 0.5 },
-    { id: 'liner', x: (x0 + x1) / 2, y: cy + R * 0.3 },
-    { id: 'insulation', x: x0 + 40, y: cy - R + 6 },
-    { id: 'vent', x: vx, y: vy - 48 },
-    { id: 'supports', x: sx, y: by - 10 },
-    { id: 'cycle', x: 26, y: 320 },
-  ];
-}
-
-const kryosEl = document.getElementById('kryos-canvas');
-const kryosRead = document.getElementById('kryos-read');
-if (kryosEl && kryosRead) {
-  const kryosOut = readout(kryosRead);
-  let kryosAnchors = [];
-  plate(
-    kryosEl,
-    {
-      desk: { W: 1200, H: 672, draw: (c, w, h) => { kryosAnchors = drawKryos(c, w, h); }, regions: () => kryosAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
-      mob: { W: 400, H: 560, draw: (c, w, h) => { kryosAnchors = drawKryosM(c, w, h); }, regions: () => kryosAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
-    },
-    (id) => kryosOut.show(KRYOS[id]),
-  );
-  kryosOut.idle();
-}
-
-
-/* --------------------------------------------------- Kryos: fluid path */
-const FLUID = {
-  vessel: {
-    t: 'The vessel',
-    b: 'The tank holds the cryogen and the insulation around it sets how fast the fluid leaves. Everything else in this diagram exists to fill it, hold its pressure, read its state or take the gas it loses.',
-    arch: 'Constraint: the vessel is the only element here whose losses are continuous. Every other block acts in discrete events; the tank loses cold all the time.',
-  },
-  vent: {
-    t: 'The vent',
-    b: 'Boil-off has to go somewhere. The vent path takes vaporised fluid away from the vessel and either recovers it or dumps it, and the pressure the vessel sits at is set by where that path opens.',
-    arch: 'Trade-off: holding a higher pressure suppresses boil-off and adds wall mass; venting at a lower pressure saves mass and costs fluid.',
-  },
-  relief: {
-    t: 'The relief path',
-    b: 'The relief path is the last line of defence: a valve sized so that no credible heat load or fill rate can push the vessel past its limit. It is separate from the vent because it exists for a different event.',
-    arch: 'Constraint: a relief path is a hole in the insulation by definition, so the component that keeps the vessel safe is also a continuous heat leak.',
-  },
-  pressurant: {
-    t: 'The pressurant',
-    b: 'A regulated gas supply holds the vessel above the pressure the transfer needs. As fluid leaves, the regulator admits more gas to hold that pressure, so the flow rate is set here rather than by the pump.',
-    arch: 'Trade-off: pressurant gas is carried mass, and the pressure it holds is bought against wall thickness and against the boil-off rate.',
-  },
-  fill: {
-    t: 'Fill and drain',
-    b: 'One coupling carries fluid both ways. Filling a warm vessel means the first fluid boils on contact, so chilldown and fill are the same operation seen at two temperatures.',
-    arch: 'Constraint: the coupling is the coldest accessible point on the vehicle and the one place where the fluid path is opened by hand.',
-  },
-  sensors: {
-    t: 'The instruments',
-    b: 'Level, pressure and temperature are the three states the loop needs. Pressure and temperature are ordinary transducers; level in a cryogen is the difficult one, because the fluid boils, stratifies and moves.',
-    arch: 'Constraint: every instrument is a penetration through the insulation, and every penetration is a heat leak that the reading has to be worth.',
-  },
-  controller: {
-    t: 'The controller',
-    b: 'The controller reads the three states and drives the valves: vent, relief, fill and the pressurant regulator. Each drive is a command out and a position back, so the loop knows what it asked for and what the valve did.',
-    arch: 'Constraint: the sequence is only as good as the valve feedback. A commanded vent that did not open looks exactly like a vent that opened, until the pressure disagrees.',
-  },
-  telemetry: {
-    t: 'Telemetry',
-    b: 'Everything the controller knows leaves the vehicle as a time-stamped stream: the three states, each valve command and each valve position. That record is what the sequence is reconstructed from afterwards.',
-    arch: 'Constraint: the sample rate that makes an anomaly visible is the same rate that makes the record large, so the two are traded before the run rather than after it.',
-  },
+/* Representative shapes only: direction and relative magnitude, no numbers. */
+const SEQ_TRACE = {
+  prop: (t) => (t < 0.50 ? 0.70 + 0.30 * (t / 0.50) : t < 0.62 ? 1 : t < 0.78 ? 1 - ((t - 0.62) / 0.16) * 0.52 : t < 0.90 ? 0.48 - ((t - 0.78) / 0.12) * 0.30 : 0.18 - ((t - 0.90) / 0.10) * 0.10),
+  thrust: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.94 : t < 0.90 ? 0.52 : 0.28),
+  isp: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.34 : t < 0.90 ? 0.60 : 0.86),
+  boil: (t) => (t < 0.16 ? 0.84 : t < 0.32 ? 0.58 : t < 0.50 ? 0.34 : t < 0.78 ? 0.19 : t < 0.90 ? 0.11 : 0.05),
 };
 
-function drawFluid(ctx, W, H) {
+function seqScene(W, H, mobile) {
+  if (mobile) {
+    return {
+      cx: 150, padY: 430, stage: [[34, 0, 116], [26, 0, 88], [18, 0, 68]],
+      phase: { x: 232, y0: 96, step: 38 }, count: { x: 232, y: 330 },
+      trace: { x0: 30, x1: 368, y0: 470, step: 26, labelX: 30, traceX: 150 },
+    };
+  }
+  return {
+    cx: 560, padY: 566, stage: [[96, 0, 156], [72, 0, 108], [52, 0, 84]],
+    phase: { x: 44, y0: 132, step: 66 }, count: { x: 400, y: 92 },
+    trace: { x0: 790, x1: 1160, y0: 150, step: 92, labelX: 790, traceX: 790 },
+  };
+}
+
+function drawSequence(ctx, W, H, t, mobile) {
+  const L = seqScene(W, H, mobile);
   const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
   const label = (txt, x, y, a, align, px) => {
     ctx.font = mono(px || 9);
@@ -942,235 +576,167 @@ function drawFluid(ctx, W, H) {
     ctx.fillText(txt, x, y);
     ctx.textAlign = 'left';
   };
-  const fluid = (a) => { ctx.strokeStyle = hair(a == null ? 0.5 : a); ctx.lineWidth = 1; ctx.setLineDash([]); };
-  const signal = (a) => { ctx.strokeStyle = hair(a == null ? 0.38 : a); ctx.lineWidth = 0.9; ctx.setLineDash([3, 3]); };
-  const arrow = (x, y, dx, dy, a) => {
+  const active = SEQ_PHASES.findIndex((p) => t >= p[1] && t < p[2]);
+  const sep1 = 0.78, sep2 = 0.90;
+
+  /* phases */
+  ctx.strokeStyle = hair(0.10); ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(L.phase.x + 3, L.phase.y0 - 8);
+  ctx.lineTo(L.phase.x + 3, L.phase.y0 + L.phase.step * 4 + 6);
+  ctx.stroke();
+  SEQ_PHASES.forEach((p, i) => {
+    const y = L.phase.y0 + i * L.phase.step;
+    const on = i === active;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - dx * 5 - dy * 3, y - dy * 5 - dx * 3);
-    ctx.lineTo(x - dx * 5 + dy * 3, y - dy * 5 + dx * 3);
-    ctx.closePath();
-    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.arc(L.phase.x + 3, y - 4, on ? 2.6 : 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = hair(on ? 0.85 : 0.22);
     ctx.fill();
-  };
-  const valve = (x, y, r) => {
+    label(p[0], L.phase.x + 16, y, on ? 0.8 : 0.26, 'left', mobile ? 8 : 9);
+  });
+
+  /* countdown */
+  const c3 = t >= 0.50, c2 = t >= 0.535, c1 = t >= 0.57, go = t >= 0.62;
+  [['3', c3], ['2', c2], ['1', c1]].forEach(([n, on], i) => {
+    label(n, L.count.x + i * (mobile ? 16 : 26), L.count.y, on ? 0.72 : 0.14, 'left', mobile ? 12 : 18);
+  });
+  label('RELEASE', L.count.x + (mobile ? 52 : 82), L.count.y, go ? 0.7 : 0.14, 'left', mobile ? 8 : 10);
+
+  /* vehicle */
+  const stages = L.stage;
+  const drain = [
+    Math.max(0, 1 - Math.max(0, Math.min(1, (t - 0.62) / (sep1 - 0.62)))),
+    Math.max(0, 1 - Math.max(0, Math.min(1, (t - sep1) / (sep2 - sep1)))),
+    Math.max(0, 1 - Math.max(0, Math.min(1, (t - sep2) / 0.10))),
+  ];
+  const gone = [t >= sep1, t >= sep2, false];
+  let top = L.padY;
+
+  ctx.strokeStyle = hair(0.28); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(L.cx - (mobile ? 92 : 190), L.padY); ctx.lineTo(L.cx + (mobile ? 92 : 190), L.padY); ctx.stroke();
+
+  stages.forEach(([hw, , h], i) => {
+    const y1 = top, y0 = top - h;
+    const off = gone[i] ? Math.min(1, (t - (i === 0 ? sep1 : sep2)) / 0.06) : 0;
+    const dx = -off * (mobile ? 70 : 150), dy = off * (mobile ? 40 : 70);
+    ctx.globalAlpha = 1 - off * 0.75;
+    const isCryo = i === 2;
     ctx.beginPath();
-    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.8);
-    ctx.lineTo(x - r, y + r * 0.8); ctx.lineTo(x + r, y - r * 0.8);
-    ctx.closePath();
-    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
-  };
-
-  /* vessel */
-  const x0 = 200, x1 = 380, cy = 360, R = 110, rx = 42;
-  ctx.beginPath();
-  ctx.moveTo(x0, cy - R);
-  ctx.lineTo(x1, cy - R);
-  ctx.ellipse(x1, cy, rx, R, 0, -Math.PI / 2, Math.PI / 2, false);
-  ctx.lineTo(x0, cy + R);
-  ctx.ellipse(x0, cy, rx, R, 0, Math.PI / 2, Math.PI * 1.5, false);
-  ctx.closePath();
-  ctx.strokeStyle = hair(0.62); ctx.lineWidth = 1.1; ctx.setLineDash([]); ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x0 + 7, cy - R + 6);
-  ctx.lineTo(x1 - 7, cy - R + 6);
-  ctx.ellipse(x1 - 7, cy, rx - 7, R - 6, 0, -Math.PI / 2, Math.PI / 2, false);
-  ctx.lineTo(x0 + 7, cy + R - 6);
-  ctx.ellipse(x0 + 7, cy, rx - 7, R - 6, 0, Math.PI / 2, Math.PI * 1.5, false);
-  ctx.closePath();
-  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 0.8; ctx.stroke();
-  label('VESSEL', 290, cy + R - 18, 0.34, 'center', 8);
-
-  /* vent and relief */
-  fluid(0.5);
-  ctx.beginPath(); ctx.moveTo(250, cy - R); ctx.lineTo(250, 120); ctx.lineTo(424, 120); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(430, 120); ctx.lineTo(430, 62); ctx.stroke();
-  arrow(430, 58, 0, -1, 0.5);
-  valve(430, 120, 9);
-  label('VENT · BOIL-OFF', 430, 40, 0.55, 'center', 9);
-
-  ctx.beginPath(); ctx.moveTo(330, cy - R); ctx.lineTo(330, 176); ctx.lineTo(554, 176); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(560, 176); ctx.lineTo(560, 62); ctx.stroke();
-  arrow(560, 58, 0, -1, 0.5);
-  valve(560, 176, 9);
-  label('RELIEF · ATMOSPHERE', 560, 26, 0.55, 'center', 9);
-
-  /* pressurant */
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.strokeRect(60, 320, 78, 78);
-  label('PRESSURANT', 99, 366, 0.45, 'center', 8);
-  ctx.beginPath(); ctx.moveTo(138, 360); ctx.lineTo(200, 360); ctx.stroke();
-  valve(170, 360, 8);
-  label('REGULATOR', 178, 352, 0.34, 'left', 8);
-
-  /* fill and drain */
-  ctx.beginPath(); ctx.moveTo(290, cy + R); ctx.lineTo(290, 548); ctx.lineTo(66, 548); ctx.stroke();
-  ctx.beginPath(); ctx.arc(58, 548, 8, 0, Math.PI * 2); ctx.stroke();
-  label('FILL / DRAIN', 40, 578, 0.45, 'left', 8);
-
-  /* controller */
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.strokeRect(660, 300, 250, 130);
-  label('CONTROLLER', 676, 322, 0.55, 'left', 9);
-  ctx.beginPath(); ctx.moveTo(660, 334); ctx.lineTo(910, 334); ctx.strokeStyle = hair(0.14); ctx.stroke();
-  ['CHILLDOWN', 'PRESSURISATION', 'TOPPING', 'IGNITION', 'RELEASE'].forEach((ph, i) => {
-    label(ph, 676, 356 + i * 15, 0.30, 'left', 8);
-  });
-  label('SEQUENCE', 890, 356, 0.20, 'right', 7);
-
-  /* instrument taps */
-  const taps = [[380, 312, 'LEVEL'], [380, 352, 'PRESSURE'], [380, 408, 'TEMPERATURE']];
-  taps.forEach(([x, y, name]) => {
-    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
-    ctx.fillStyle = hair(0.55); ctx.fill();
-    signal(0.34);
-    ctx.beginPath(); ctx.moveTo(x + 4, y); ctx.lineTo(660, y); ctx.stroke();
-    label(name, 500, y - 5, 0.34, 'left', 8);
+    ctx.rect(L.cx - hw / 2 + dx, y0 + dy, hw, h);
+    ctx.strokeStyle = hair(isCryo ? 0.62 : 0.5); ctx.lineWidth = isCryo ? 1.2 : 1;
+    ctx.stroke();
+    if (isCryo) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(L.cx - hw / 2 + dx, y0 + dy, hw, h); ctx.clip();
+      ctx.strokeStyle = hair(0.16); ctx.lineWidth = 0.8;
+      for (let k = -h; k < hw + h; k += 6) {
+        ctx.beginPath(); ctx.moveTo(L.cx - hw / 2 + dx + k, y0 + dy); ctx.lineTo(L.cx - hw / 2 + dx + k + h, y0 + dy + h); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    /* propellant level */
+    if (!gone[i]) {
+      const lvl = drain[i];
+      const fx = L.cx + hw / 2 + (mobile ? 10 : 16);
+      const bw = mobile ? 4 : 6;
+      ctx.strokeStyle = hair(0.14); ctx.lineWidth = 0.8;
+      ctx.strokeRect(fx, y0, bw, h);
+      ctx.fillStyle = hair(0.34);
+      ctx.fillRect(fx, y1 - h * lvl, bw, h * lvl);
+    }
+    ctx.globalAlpha = 1;
+    top = y0;
   });
 
-  /* command bus and valve drives */
-  signal(0.34);
-  ctx.beginPath(); ctx.moveTo(700, 300); ctx.lineTo(700, 196); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(700, 232); ctx.lineTo(430, 232); ctx.lineTo(430, 132); ctx.stroke();
-  arrow(430, 134, 0, -1, 0.34);
-  ctx.beginPath(); ctx.moveTo(700, 196); ctx.lineTo(560, 196); ctx.lineTo(560, 188); ctx.stroke();
-  arrow(560, 188, 0, -1, 0.34);
-  ctx.beginPath(); ctx.moveTo(700, 430); ctx.lineTo(700, 508); ctx.lineTo(300, 508); ctx.stroke();
-  arrow(302, 508, -1, 0, 0.34);
-  label('VALVE DRIVE', 706, 214, 0.3, 'left', 8);
+  /* nose */
+  const noseH = mobile ? 26 : 40;
+  ctx.beginPath();
+  ctx.moveTo(L.cx - stages[2][0] / 2, top);
+  ctx.lineTo(L.cx + stages[2][0] / 2, top);
+  ctx.lineTo(L.cx, top - noseH);
+  ctx.closePath();
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1; ctx.stroke();
 
-  /* regulator drive */
-  ctx.beginPath(); ctx.moveTo(760, 300); ctx.lineTo(760, 262); ctx.lineTo(170, 262); ctx.lineTo(170, 344); ctx.stroke();
-  arrow(170, 346, 0, -1, 0.34);
+  /* cryo callout */
+  const cy0 = L.padY - stages[0][2] - stages[1][2] - stages[2][2] / 2;
+  ctx.strokeStyle = hair(0.3); ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(L.cx - stages[2][0] / 2 - 4, cy0);
+  ctx.lineTo(L.cx - (mobile ? 110 : 210), cy0);
+  ctx.stroke();
+  label('CRYOGENIC STAGE', L.cx - (mobile ? 114 : 214), cy0 - 6, 0.6, 'right', mobile ? 7 : 9);
 
-  /* telemetry */
-  fluid(0.5);
-  ctx.beginPath(); ctx.moveTo(910, 366); ctx.lineTo(1070, 366); ctx.stroke();
-  arrow(1076, 366, 1, 0, 0.5);
-  label('TELEMETRY', 1086, 369, 0.5, 'left', 9);
-  label('OUT', 1086, 382, 0.35, 'left', 8);
+  /* traces */
+  const T = L.trace;
+  const traces = [['PROPELLANT MASS', SEQ_TRACE.prop], ['THRUST', SEQ_TRACE.thrust], ['SPECIFIC IMPULSE', SEQ_TRACE.isp], ['BOIL-OFF', SEQ_TRACE.boil]];
+  traces.forEach(([name, fn], i) => {
+    const yb = T.y0 + i * T.step;
+    const x0 = mobile ? T.traceX : T.x0, x1 = mobile ? T.x1 : T.x1;
+    const hh = mobile ? 14 : 54;
+    label(name, mobile ? T.labelX : T.labelX, yb - (mobile ? 0 : 8), 0.34, 'left', mobile ? 7 : 8);
+    ctx.strokeStyle = hair(0.10); ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(x0, yb + (mobile ? 4 : 0)); ctx.lineTo(x1, yb + (mobile ? 4 : 0)); ctx.stroke();
+    ctx.beginPath();
+    const steps = 90;
+    for (let k = 0; k <= steps; k++) {
+      const tt = (k / steps) * t;
+      const px = x0 + ((k / steps) * (x1 - x0));
+      const py = yb + (mobile ? 4 : 0) - fn(tt) * hh;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = 'rgba(178,206,242,0.82)'; ctx.lineWidth = 1.2; ctx.setLineDash([]);
+    ctx.stroke();
+  });
+  label('REPRESENTATIVE OF THE SEQUENCE · NOT MEASURED ON THIS TANK', mobile ? T.labelX : T.x0, mobile ? H - 12 : H - 28, 0.34, 'left', mobile ? 6 : 8);
 
   return [
-    { id: 'vessel', x: 290, y: cy },
-    { id: 'vent', x: 430, y: 120 },
-    { id: 'relief', x: 560, y: 176 },
-    { id: 'pressurant', x: 99, y: 360 },
-    { id: 'fill', x: 58, y: 548 },
-    { id: 'sensors', x: 500, y: 352 },
-    { id: 'controller', x: 785, y: 400 },
-    { id: 'telemetry', x: 1020, y: 366 },
+    { id: 'booster', x: L.cx, y: L.padY - stages[0][2] / 2 },
+    { id: 'core', x: L.cx, y: L.padY - stages[0][2] - stages[1][2] / 2 },
+    { id: 'cryo', x: L.cx, y: cy0 },
+    { id: 'sequence', x: L.phase.x + 60, y: L.phase.y0 + L.phase.step * 2 },
   ];
 }
 
-function drawFluidM(ctx, W, H) {
-  const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
-  const label = (txt, x, y, a, align, px) => {
-    ctx.font = mono(px || 8);
-    ctx.fillStyle = hair(a == null ? 0.5 : a);
-    ctx.textAlign = align || 'left';
-    ctx.fillText(txt, x, y);
-    ctx.textAlign = 'left';
+const seqEl = document.getElementById('seq-canvas');
+const seqRead = document.getElementById('seq-read');
+if (seqEl && seqRead) {
+  const seqOut = readout(seqRead);
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CYCLE = 19000;
+  let anchors = [];
+  let raf = 0;
+  const paint = (t, mobile) => {
+    const W = mobile ? 400 : 1200, H = mobile ? 620 : 672;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = seqEl.getBoundingClientRect();
+    if (!rect.width) return;
+    seqEl.width = Math.round(rect.width * dpr);
+    seqEl.height = Math.round(rect.width * (H / W) * dpr);
+    seqEl.style.height = Math.round(rect.width * (H / W)) + 'px';
+    const ctx = seqEl.getContext('2d');
+    ctx.setTransform(dpr * (rect.width / W), 0, 0, dpr * (rect.width / W), 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    anchors = drawSequence(ctx, W, H, t, mobile);
   };
-  const arrow = (x, y, dx, dy, a) => {
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - dx * 5 - dy * 3, y - dy * 5 - dx * 3);
-    ctx.lineTo(x - dx * 5 + dy * 3, y - dy * 5 + dx * 3);
-    ctx.closePath();
-    ctx.fillStyle = hair(a == null ? 0.5 : a);
-    ctx.fill();
+  const loop = (now) => {
+    const mobile = window.innerWidth <= 640;
+    const t = reduce ? 0.66 : ((now % CYCLE) / CYCLE);
+    paint(t, mobile);
+    if (!reduce) raf = requestAnimationFrame(loop);
   };
-  const valve = (x, y, r) => {
-    ctx.beginPath();
-    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.8);
-    ctx.lineTo(x - r, y + r * 0.8); ctx.lineTo(x + r, y - r * 0.8);
-    ctx.closePath();
-    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+  raf = requestAnimationFrame(loop);
+  const regionOf = () => anchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 }));
+  const pick = (ev) => {
+    const rect = seqEl.getBoundingClientRect();
+    const W = window.innerWidth <= 640 ? 400 : 1200;
+    const H = window.innerWidth <= 640 ? 620 : 672;
+    const px = (ev.clientX - rect.left) * (W / rect.width);
+    const py = (ev.clientY - rect.top) * (H / rect.height);
+    const hit = regionOf().find((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+    if (hit) seqOut.show(SEQ[hit.id]);
   };
-
-  const x0 = 96, x1 = 236, cy = 172, R = 62, rx = 26;
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  ctx.moveTo(x0, cy - R);
-  ctx.lineTo(x1, cy - R);
-  ctx.ellipse(x1, cy, rx, R, 0, -Math.PI / 2, Math.PI / 2, false);
-  ctx.lineTo(x0, cy + R);
-  ctx.ellipse(x0, cy, rx, R, 0, Math.PI / 2, Math.PI * 1.5, false);
-  ctx.closePath();
-  ctx.strokeStyle = hair(0.62); ctx.lineWidth = 1.1; ctx.stroke();
-  label('VESSEL', 166, cy + R - 14, 0.34, 'center', 8);
-
-  /* vent and relief, up and to the right */
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(126, cy - R); ctx.lineTo(126, 62); ctx.lineTo(250, 62); ctx.stroke();
-  valve(262, 62, 8);
-  ctx.beginPath(); ctx.moveTo(270, 62); ctx.lineTo(320, 62); ctx.stroke();
-  arrow(324, 62, 1, 0, 0.5);
-  label('VENT', 250, 46, 0.5, 'left', 8);
-
-  ctx.beginPath(); ctx.moveTo(196, cy - R); ctx.lineTo(196, 96); ctx.lineTo(250, 96); ctx.stroke();
-  valve(262, 96, 8);
-  ctx.beginPath(); ctx.moveTo(270, 96); ctx.lineTo(320, 96); ctx.stroke();
-  arrow(324, 96, 1, 0, 0.5);
-  label('RELIEF', 250, 112, 0.5, 'left', 8);
-
-  /* pressurant and fill */
-  ctx.strokeRect(20, 250, 62, 46);
-  label('PRESSURANT', 51, 277, 0.42, 'center', 7);
-  ctx.beginPath(); ctx.moveTo(82, 273); ctx.lineTo(120, 273); ctx.stroke();
-  valve(101, 273, 7);
-
-  ctx.beginPath(); ctx.moveTo(166, cy + R); ctx.lineTo(166, 348); ctx.lineTo(46, 348); ctx.stroke();
-  ctx.beginPath(); ctx.arc(38, 348, 7, 0, Math.PI * 2); ctx.stroke();
-  label('FILL / DRAIN', 24, 374, 0.42, 'left', 7);
-
-  /* controller and instruments */
-  ctx.strokeRect(40, 404, 300, 112);
-  label('CONTROLLER', 54, 424, 0.55, 'left', 8);
-  ['CHILLDOWN', 'PRESSURISATION', 'TOPPING', 'IGNITION', 'RELEASE'].forEach((ph, i) => {
-    label(ph, 54, 444 + i * 13, 0.30, 'left', 7);
-  });
-  const taps = [[268, 152, 'LEVEL'], [268, 176, 'PRESSURE'], [268, 206, 'TEMP']];
-  taps.forEach(([x, y, name]) => {
-    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = hair(0.55); ctx.fill();
-    ctx.setLineDash([3, 3]); ctx.strokeStyle = hair(0.32); ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.moveTo(x + 3, y); ctx.lineTo(340, y); ctx.lineTo(340, 404); ctx.stroke();
-    ctx.setLineDash([]);
-    label(name, x + 7, y - 4, 0.32, 'left', 7);
-  });
-
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(340, 452); ctx.lineTo(372, 452); ctx.stroke();
-  arrow(380, 452, 1, 0, 0.5);
-  label('TELEMETRY', 348, 470, 0.42, 'left', 7);
-
-  return [
-    { id: 'vessel', x: 166, y: cy },
-    { id: 'vent', x: 262, y: 62 },
-    { id: 'relief', x: 262, y: 96 },
-    { id: 'pressurant', x: 51, y: 273 },
-    { id: 'fill', x: 38, y: 348 },
-    { id: 'sensors', x: 300, y: 176 },
-    { id: 'controller', x: 190, y: 446 },
-    { id: 'telemetry', x: 372, y: 452 },
-  ];
-}
-
-const fluidEl = document.getElementById('fluid-canvas');
-const fluidRead = document.getElementById('fluid-read');
-if (fluidEl && fluidRead) {
-  const fluidOut = readout(fluidRead);
-  let fluidAnchors = [];
-  plate(
-    fluidEl,
-    {
-      desk: { W: 1200, H: 640, draw: (c, w, h) => { fluidAnchors = drawFluid(c, w, h); }, regions: () => fluidAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
-      mob: { W: 400, H: 520, draw: (c, w, h) => { fluidAnchors = drawFluidM(c, w, h); }, regions: () => fluidAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
-    },
-    (id) => fluidOut.show(FLUID[id]),
-  );
-  fluidOut.idle();
+  seqEl.addEventListener('click', pick);
+  seqOut.idle();
 }
 
 /* ================= HESTIA — three-axis companion machine ================= */

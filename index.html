@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=fluid1">
+<link rel="stylesheet" href="./style.css?v=stages1">
 </head>
 <body>
 
@@ -86,20 +86,16 @@
   <section id="kryos">
     <div class="wrap">
       <p class="epithet">KRYOS-5c</p>
-      <h2><a class="title-link" href="https://onnesaerospace.com/">CFRP tank</a></h2>
-      <p class="lede">A composite-overwrapped vessel for a cryogen, drawn as the argument it actually is. The overwrap carries the pressure, the liner stops the fluid permeating out, and the insulation holds ambient away from it, and every one of those three is bought at the expense of the other two: wall thickness adds conduction path, insulation adds mass and diameter, and the relief path that keeps the tank safe is a hole in the insulation by definition. What the tank is for is thermodynamic, so the calculation that governs it is the cycle: how much cold the fluid is worth, and how fast heat leak takes it away as boil-off.</p>
-      <p class="pending">Engagement detail — to be added.</p>
-      <div class="plate">
-        <canvas id="kryos-canvas" aria-label="Cutaway of a composite-overwrapped cryogenic pressure vessel: winding, overwrap section, liner, multilayer insulation, bosses, relief path and support skirt"></canvas>
-        <div class="plate-bar"><span>Composite-overwrapped cryogenic vessel · cutaway</span><span>Overwrap · liner · insulation</span></div>
-      </div>
-      <div class="readout" id="kryos-read"></div>
-      <p class="lede">The vessel is one element in a fluid system, and the system is what the validation work is against. What follows is the path a cryogen takes through it and the loop that holds it: the tank, the fill and drain coupling, the vent and relief paths, a regulated pressurant, the three states the controller reads, the valves it drives and the record it leaves. It is a representative architecture derived from the described function of the hardware, drawn at block level, not a captured design and not a schematic.</p>
+      <h2><a class="title-link" href="https://onnesaerospace.com/">Cryogenic upper stage</a></h2>
+      <p class="lede">A launch vehicle is a stack of stages discarded in order, and every stage is a mass that has to be lifted until the moment it leaves. Staging is how a chemical rocket reaches orbit at all: the structure and engines that carried the first part of the flight are the heaviest thing aboard, and carrying them further costs more propellant than building a second vehicle mid-flight. The last stage is the one that has to make the final velocity out of whatever propellant is left, which is why efficiency there is worth more than thrust.</p>
+      <p class="lede">Cryogenic propellant is what an upper stage is for. Specific impulse rises as the exhaust gets lighter, so liquid hydrogen and liquid oxygen return more velocity per kilogram than any storable combination, and the upper stage is where a kilogram is worth the most. The same stage is the one that coasts: a wait in orbit before the burn that circularises, transfers or departs, which turns the propellant into something that has to be kept rather than merely carried. That is where a tank stops being a container. Boil-off has to be held down by insulation and venting, pressure has to be controlled as the fluid warms, and a restart needs the engine chilled and the propellant settled after hours in vacuum.</p>
+      <p class="lede">The cost is paid in mass and complexity. Hydrogen is bulky, so tanks and the structure around them grow. A cryogen that sits loses mass to boil-off, so every hour of coast is either propellant lost or insulation carried. A restart adds a chilldown sequence against a tank that has been cold and quiet for hours. The upper stage is the place where the tank, the vent system and the mission timeline are one calculation rather than three.</p>
+      <p class="lede">Staging, specific impulse and the behaviour of a cryogen in an upper stage are general launch-vehicle practice and are stated as such. The hardware this section belongs to is composite cryogenic tankage for an upper stage. The sequence below is representative of the sequence, not a measured run on that tank.</p>
       <div class="plate space">
-        <canvas id="fluid-canvas" aria-label="Fluid and transfer path: vessel, fill and drain coupling, vent and relief paths, regulated pressurant, level pressure and temperature instruments, controller with valve drives, and telemetry out"></canvas>
-        <div class="plate-bar"><span>Fluid and transfer path</span><span>Representative architecture</span></div>
+        <canvas id="seq-canvas" aria-label="A three-stage launch vehicle held stationary on its pad through a countdown: chilldown, pressurisation, topping, ignition and release, with propellant draining from each stage in turn, spent stages separating, and representative traces for propellant mass, thrust, specific impulse and boil-off"></canvas>
+        <div class="plate-bar"><span>Countdown and stage sequence</span><span>Representative of the sequence</span></div>
       </div>
-      <div class="readout" id="fluid-read"></div>
+      <div class="readout" id="seq-read"></div>
     </div>
   </section>
 
@@ -187,7 +183,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=fluid1"></script>
-<script src="./sections.js?v=fluid1"></script>
+<script src="./app.js?v=stages1"></script>
+<script src="./sections.js?v=stages1"></script>
 </body>
 </html>
