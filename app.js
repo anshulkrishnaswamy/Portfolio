@@ -167,29 +167,29 @@ function plate(canvas, variants, onPick) {
 /* ------------------------------------------------------------------ AIMC */
 const AIMC = {
   array: {
-    t: 'The memristor crossbar',
-    b: 'A crossbar of memristors: each crossing holds a conductance, inputs arrive along the rows, and the currents sum down the columns. That sum is the multiply-accumulate, done in the wire.',
-    mine: 'Simulated the array and its accuracy limits',
+    t: 'The crossbar',
+    b: 'A memristor sits at every crossing. An activation enters along a row as a voltage, each junction scales it by its own conductance, and the currents add down the column. The multiply-accumulate is a property of the wiring, not of a unit that executes it, so no operand ever leaves the array to be computed on.',
+    arch: 'Constraint: accuracy is set by device conductance drift and wire resistance, not by arithmetic precision. Every downstream decision inherits that.',
   },
   drivers: {
-    t: 'Row drivers: analog activation in',
-    b: 'The activation goes onto the row lines as a voltage. There is no converter between the input and the array: the multiply-accumulate starts the moment the row is driven.',
-    mine: 'The array and its analog front end',
+    t: 'Row drivers',
+    b: 'The row line is the input port of the whole block. The activation arrives as a voltage and is held there for the duration of the read, so the row driver sets both the input range and the noise floor that the column sum inherits. Its linearity bounds what the array can represent.',
+    arch: 'Trade-off: a wider drive range buys dynamic range and costs power and linearity at the rails.',
   },
   columns: {
-    t: 'Column currents: analog out',
-    b: 'Each column hands back a summed current, not a number. That sum is the multiply-accumulate result, produced by the wire rather than by arithmetic on stored data, which is the whole reason the architecture is worth building.',
-    mine: 'Modelled the array and its accuracy limits',
+    t: 'Column currents',
+    b: 'The output port. Each column returns a summed current, and that sum is the result. The interface is analog on both sides of the array, which is the reason the architecture is worth building at all: the data movement that dominates the energy budget of inference never happens.',
+    arch: 'Constraint: the column line has capacitance and resistance of its own, so array size is bounded by how much of the sum survives the wire before it is read.',
   },
   cell: {
     t: 'One cell, in section',
-    b: 'Each cell is a metal-insulator-metal stack whose conductance is the weight. Programming moves oxygen vacancies through the oxide; reading is a small bias that does not move them.',
-    mine: 'The device model the simulation runs on',
+    b: 'A metal-insulator-metal stack whose conductance is the stored weight. Programming moves oxygen vacancies through the oxide; reading is a small bias that leaves them where they are. Read and write are the same physical quantity at different amplitudes, which is why the two cannot be fully decoupled.',
+    arch: 'Constraint: retention and endurance trade against the conductance range the array can use.',
   },
   model: {
-    t: 'Modelled before fab',
-    b: 'The array is simulated with AIHWKIT: a multiply-accumulate instruction set run on nn.Linear-style calculations, with accuracy modelled against SNR and component sensitivity. That model is what the GDS-II for prototype fabrication gets drawn from.',
-    mine: 'AIHWKIT simulation, GDS-II for the prototype',
+    t: 'Modelled before fabrication',
+    b: 'The array is simulated with AIHWKIT: a multiply-accumulate instruction set run over nn.Linear-style calculations, with accuracy modelled against SNR and component sensitivity. The model is the specification the GDS-II for the prototype is drawn from, so the architecture is fixed in simulation before any silicon exists.',
+    arch: 'Trade-off: a model that ignores a device non-ideality produces a floorplan that cannot be fabricated to that accuracy.',
   },
 };
 
@@ -309,29 +309,29 @@ function drawAimc(ctx, W, H) {
 /* ------------------------------------------------------------------ HV pack */
 const HV = {
   pack: {
-    t: 'The 600 V pack for the VTOL drone',
-    b: 'The pack on the rig is the 600 V system for a UAV glider with vertical take-off and landing. High-discharge VTOL loads leave almost no margin before thermal runaway, so the test campaign is the design work.',
-    mine: 'Test and charging scripts, pack-level validation',
+    t: 'The 600 V pack',
+    b: 'A 600 V system for a UAV glider with vertical take-off and landing. VTOL loads draw high discharge currents, so the pack has almost no thermal margin before runaway and the test campaign becomes part of the design work rather than a check on it. Cell chemistry, cell format and enclosure material are chosen against that margin: LFP and NMC behave differently under the same profile, cylindrical and prismatic packages spread heat differently, and aluminium and carbon fibre casings conduct it differently.',
+    arch: 'Constraint: every gain in energy density is paid for in thermal margin at the discharge rates VTOL demands.',
   },
   cdc: {
-    t: 'CDC: the charge/discharge cycle scripts',
-    b: 'The charge/discharge cycle scripts were mine. When a profile failed or a thermal boundary came up, the loop was to change the script, refine the parameters and run the cycles again until the data matched the hardware.',
-    mine: 'Wrote the CDC scripts; the trace below is the shape they run',
+    t: 'CDC: the charge/discharge profile',
+    b: 'The cycle profile is the instrument that turns a pack into data. Current is driven to a plateau, held, released, then reversed for discharge, with voltage tracked across the whole cycle. A profile that fails or approaches a thermal boundary is not an error to log: it is the signal that the parameter set and the hardware have diverged, and the loop is to change the profile and run the cycles again until the two agree.',
+    arch: 'Trade-off: a more aggressive profile resolves thermal behaviour sooner and shortens the life of the article under test.',
   },
   bms: {
     t: 'foxBMS, in Embedded C',
-    b: 'I customised foxBMS firmware in Embedded C: state variables, voltage balancing and thermal management, on aluminium and CFRP casings with active and passive thermals.',
-    mine: 'Firmware customisation, balancing and thermal limits',
+    b: 'The BMS is the layer that maps software onto the physical limits of the chemistry. State variables, voltage balancing and thermal management are customised in Embedded C, and every limit it enforces is a limit the cells actually have. It sits between the measurement chain and the contactors, so its reaction time is part of the safety case rather than a reporting detail.',
+    arch: 'Constraint: the sampling rate of the measurement chain bounds how fast a protection decision can be made, whatever the firmware does with it.',
   },
   balancer: {
     t: 'The shared-inductor balancer',
-    b: 'A grid-scale inverter battery with an active balancer on its own PCB. One inductor is time-shared between the cells: it takes charge from the higher cell, then hands it to the lower one, so the pack levels without burning the difference as heat. Two switch pairs steer it, and the current path alternates left to right.',
-    mine: 'Balancer behaviour and the test profile around it',
+    b: 'One inductor is time-shared between cells. It takes charge from the higher cell and hands it to the lower one, so the pack levels without dissipating the difference as heat. Two switch pairs steer the current path left and right, which means the balancer is a scheduling problem as much as a power stage: the same inductor serves every cell in turn, and the switching pattern decides how evenly.',
+    arch: 'Trade-off: one inductor instead of one per cell trades component count and cost against balancing speed.',
   },
   safety: {
     t: 'Contactors, precharge, fuse, shunt',
-    b: 'The high-voltage path closes through a precharge resistor before the main contactor, so the inverter capacitance charges without a current step. A fuse and a shunt sit in the same path, and isolation is measured across the whole pack.',
-    mine: 'Isolation and TRTP testing against SAE and ISA',
+    b: 'The high-voltage path closes through a precharge resistor before the main contactor, so the inverter capacitance charges without a current step. Fuse and shunt sit in the same path, and isolation is measured across the whole pack. The order of these elements is the safety argument: what limits current, what measures it, and what opens first are separate decisions that have to agree.',
+    arch: 'Constraint: precharge time is set by pack capacitance and resistor rating, so it cannot be shortened without changing one of them.',
   },
 };
 
@@ -863,7 +863,7 @@ function readout(el) {
     },
     show: (d) => {
       el.classList.add('is-live');
-      el.innerHTML = `<h3>${d.t}</h3><p>${d.b}</p><span class="mine">${d.mine}</span>`;
+      el.innerHTML = `<h3>${d.t}</h3><p>${d.b}</p><span class="mine">${d.arch}</span>`;
     },
   };
 }

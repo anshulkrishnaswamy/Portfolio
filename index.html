@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=concrete3">
+<link rel="stylesheet" href="./style.css?v=arch1">
 </head>
 <body>
 
@@ -60,7 +60,7 @@
     <div class="wrap">
       <p class="eyebrow">01 · RV University · independent research</p>
       <h2>The analog compute unit</h2>
-      <p class="lede">A memristor crossbar that does its multiply-accumulate in the wire, with the analog path around it: the converter that drives the rows, the converter that reads the columns, and the model that decides whether any of it survives fabrication.</p>
+      <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path, which is the point.</p>
       <div class="plate">
         <canvas id="aimc-canvas" aria-label="Memristor crossbar array with row drivers, sense amplifiers and a single cell in section"></canvas>
         <div class="plate-bar"><span>Crossbar array · analog front end</span><span>AIHWKIT model · GDS-II prototype</span></div>
@@ -73,7 +73,7 @@
     <div class="wrap">
       <p class="eyebrow">02 · Pravaig Energy · Jun – Aug 2025</p>
       <h2>600 V, and the test that proves it</h2>
-      <p class="lede">The high-voltage pack for a VTOL drone, drawn with the path that actually closes: modules, precharge, contactors, fuse, shunt, the BMS that watches all of it, and the shared-inductor balancer that moves charge instead of burning it.</p>
+      <p class="lede">A 600 V pack for a VTOL drone, drawn as the path that actually closes: modules into precharge, contactors, fuse and shunt, with the BMS watching all of it and a shared-inductor balancer that moves charge instead of burning it. The binding constraint is thermal margin at VTOL discharge rates, and every other choice in the pack is made against it.</p>
       <div class="plate">
         <canvas id="hv-canvas" aria-label="High-voltage battery pack schematic with contactors, precharge, fuse, shunt, BMS, balancer and a CDC profile"></canvas>
         <div class="plate-bar"><span>Pack topology · 600 V DC</span><span>CDC · IP · TRTP · isolation</span></div>
@@ -86,7 +86,7 @@
     <div class="wrap">
       <p class="eyebrow">03 · The people who checked it</p>
       <h2>Three who read the work and said what was wrong with it</h2>
-      <p class="lede">Faceless by design: these are stand-ins for the people, carrying their credentials and their own words. The quotes cycle; the full letters open on click.</p>
+      <p class="lede">Faceless by design: stone stand-ins carrying the credentials of the people who read the work and their own words about it. The quotes cycle; the full letters open on click.</p>
       <div class="stands">
         <div class="stand">
           <canvas aria-label="Hologram stand for Srikar Srinath"></canvas>
@@ -137,6 +137,6 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=concrete3"></script>
+<script src="./app.js?v=arch1"></script>
 </body>
 </html>
