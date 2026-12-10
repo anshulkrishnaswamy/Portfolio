@@ -193,17 +193,34 @@ h2 {
 }
 .plate canvas { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 672; cursor: crosshair; }
 .plate-bar {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: 16px;
   padding: 9px 14px;
   border-top: 1px solid var(--hair);
+  /* the same slab as every other surface, held quieter because these bars carry tracked caps at 9px */
+  background-image:
+    linear-gradient(180deg, rgba(9, 11, 15, 0.82), rgba(7, 9, 13, 0.88)),
+    url("assets/concrete-panel.jpg");
+  background-size: cover, cover;
+  background-position: center, center 38%;
+  background-repeat: no-repeat, no-repeat;
   font-size: 9px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: rgba(233, 236, 242, 0.36);
 }
 .plate-bar b { color: rgba(233, 236, 242, 0.6); font-weight: 500; }
+.plate-bar::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 6px;
+  background: url("assets/concrete-joint.jpg") center / 100% 100% no-repeat;
+  opacity: 0.28;
+  pointer-events: none;
+}
 
 /* ---------------------------------------------------------------- readout */
 .readout {
@@ -385,8 +402,11 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
   border: 1px solid var(--conc-line);
   background-color: #0b0c10;
   background-image:
-    linear-gradient(180deg, rgba(38, 39, 43, 0.30), rgba(12, 13, 16, 0.55)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23c)' opacity='0.5'/%3E%3C/svg%3E");
+    linear-gradient(180deg, rgba(9, 11, 15, 0.74), rgba(7, 9, 13, 0.84)),
+    url("assets/concrete-panel.jpg");
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
   box-shadow: 0 1px 0 rgba(214, 210, 200, 0.06), 0 30px 70px rgba(0, 0, 0, 0.55);
 }
 .plate { padding: 0; }
