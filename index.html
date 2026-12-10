@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=links2">
+<link rel="stylesheet" href="./style.css?v=slam1">
 </head>
 <body>
 
@@ -117,7 +117,7 @@
   <section id="slam">
     <div class="wrap">
       <p class="epithet">SKOPOS-2a</p>
-      <h2><a class="title-link" href="https://github.com/anshulkrishnaswamy/autonomous-slam-uav">Autonomous UAV SLAM</a></h2>
+      <h2><a class="title-link" href="https://github.com/anshulkrishnaswamy/autonomous-slam-uav/tree/photogrammetry">Autonomous UAV SLAM</a></h2>
       <p class="lede">One aircraft, one camera, no ranging sensor. The mission is five passes over a site: two nadir at 25 m and 40 m, three oblique at 35 degrees from three headings, at 0.70 to 0.75 frame overlap. The aircraft collects and the reconstruction runs afterwards, and the pose that every frame is placed by comes from a Kalman filter over a 20 Hz inertial stream, GNSS at 1 Hz with 1.5 m accuracy, a barometer and visual odometry. The whole mission is 318 s across 636 ticks; 177 frames are carried into the reconstruction, which finishes in 8 s on one core.</p>
       <p class="lede">The output changed shape. A lattice of cubes was replaced by a column mesh with vertical faces: 168,272 vertices, 42,068 faces of which 14,417 are vertical, 4.83 MB written in 0.4 s. Vertical faces are what make the file an architectural deliverable, and they exist only where the oblique passes saw the wall. The pose estimate is where this pipeline is still open, and the repository states it plainly: adding visual odometry to the filter makes the estimate worse rather than better, 15.01 m mean and 48.66 m maximum against 1.31 m and 3.20 m on the same seed. A nadir view of near-planar ground is degenerate for the eight-point algorithm, the translation sign needs the GNSS to disambiguate it, and the scale comes from the estimate it was meant to correct. On both seeds the mission does not complete.</p>
       <div class="plate space">
@@ -125,6 +125,10 @@
         <div class="plate-bar"><span>Survey aircraft</span><span>Camera only</span></div>
       </div>
       <div class="readout" id="skopos-read"></div>
+      <div class="results" id="slam-results">
+        <figure class="res" data-plot="ablation"></figure>
+        <figure class="res" data-plot="refine"></figure>
+      </div>
     </div>
   </section>
 
@@ -175,7 +179,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=links2"></script>
-<script src="./sections.js?v=links2"></script>
+<script src="./app.js?v=slam1"></script>
+<script src="./sections.js?v=slam1"></script>
 </body>
 </html>

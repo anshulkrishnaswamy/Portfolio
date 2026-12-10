@@ -1701,7 +1701,7 @@ if (aimcCanvasEl && aimcReadEl) {
 
 /* AIMC results: three plots from the public AIMC-project results files. */
 (function aimcResults() {
-  const figs = document.querySelectorAll('#aimc-results .res');
+  const figs = document.querySelectorAll('#aimc-results .res, #slam-results .res');
   if (!figs.length) return;
   const NS = 'http://www.w3.org/2000/svg';
   const W = 340, H = 212, L = 48, R = 78, T = 14, B = 44;
@@ -1733,7 +1733,47 @@ if (aimcCanvasEl && aimcReadEl) {
     return out;
   }
 
+  function plotDots(fig, spec) {
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
+    const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
+    const sy = scale(spec.y, y0, y1, true);
+    const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
+    ticks(spec.y).forEach((t) => {
+      const y = sy(t.v);
+      svg.appendChild(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink(0.055), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: x0 - 7, y: y + 3, 'text-anchor': 'end', ...tickFont }, t.label));
+    });
+    svg.appendChild(el('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: x0, x2: x0, y1: y0, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('text', { x: 10, y: (y0 + y1) / 2, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em', transform: `rotate(-90 10 ${(y0 + y1) / 2})` }, spec.y.label));
+    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: H - 8, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em' }, spec.x.label));
+    const n = spec.cats.length, step = (x1 - x0) / n;
+    spec.cats.forEach((c, i) => {
+      const cx = x0 + step * (i + 0.5);
+      svg.appendChild(el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: ink(0.03), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: cx, y: y1 + 14, 'text-anchor': 'middle', ...tickFont }, c));
+    });
+    spec.series.forEach((s2, si) => {
+      const off = spec.series.length > 1 ? (si === 0 ? -step * 0.13 : step * 0.13) : 0;
+      s2.vals.forEach((arr, i) => {
+        const cx = x0 + step * (i + 0.5) + off;
+        const sorted = arr.slice().sort((a, b) => a - b);
+        const mid = sorted[Math.floor(sorted.length / 2)];
+        svg.appendChild(el('line', { x1: cx - step * 0.16, x2: cx + step * 0.16, y1: sy(mid), y2: sy(mid), stroke: s2.primary ? 'rgba(178,206,242,0.55)' : ink(0.22), 'stroke-width': 1 }));
+        arr.forEach((v) => svg.appendChild(el('circle', { cx, cy: sy(v), r: 1.9, fill: s2.primary ? 'rgba(178,206,242,0.85)' : ink(0.30) })));
+      });
+    });
+    fig.appendChild(svg);
+    const cap = document.createElement('figcaption');
+    cap.textContent = spec.caption;
+    const sub = document.createElement('span');
+    sub.textContent = spec.sub;
+    cap.appendChild(sub);
+    fig.appendChild(cap);
+  }
+
   function plot(fig, spec) {
+    if (spec.type === 'dots') return plotDots(fig, spec);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sx = scale(spec.x, x0, x1, false), sy = scale(spec.y, y0, y1, true);
@@ -1780,6 +1820,32 @@ if (aimcCanvasEl && aimcReadEl) {
   }
 
   const specs = {
+    ablation: {
+      type: 'dots',
+      aria: 'Near-surface p90 error by pose source, four seeds each, showing that fusing visual odometry raises the error',
+      x: { label: 'pose source' },
+      y: { min: 0.2, max: 60, log: true, label: 'near-surface p90 error (m)' },
+      cats: ['truth', '+GNSS', '+VO', 'IMU'],
+      series: [
+        { name: 'edge', primary: true, vals: [[0.41, 0.41, 0.41, 0.41], [5.9, 7.37, 5.62, 8.24], [11.1, 13.08, 12.22, 11.61], [29.32, 28.39, 43.19, 11.88]] },
+        { name: 'flat', vals: [[0.30, 0.29, 0.29, 0.30], [3.04, 2.88, 2.87, 3.91], [8.75, 14.28, 9.59, 8.69], [20.43, 16.9, 35.49, 2.45]] }
+      ],
+      caption: 'Pose source · four seeds each',
+      sub: 'Pose error 0.0, 1.2 to 1.3, 14.0 to 15.0 m. IMU alone does not finish the mission: the run is capped at 1200 ticks against 636 for the others.'
+    },
+    refine: {
+      type: 'dots',
+      aria: 'Wall-face p90 error for six reconstruction variants, at true poses and at IMU plus GNSS poses, three seeds each',
+      x: { label: 'reconstruction variant' },
+      y: { min: 0.25, max: 20, log: true, label: 'wall-face p90 error (m)' },
+      cats: ['single', '2 nadir', 'pooled', 'median', '+rigid', 'rigid+med'],
+      series: [
+        { name: 'truth', primary: true, vals: [[2.74, 3.91, 3.01], [0.32, 0.31, 0.33], [0.39, 0.40, 0.40], [0.43, 0.45, 0.49], [0.75, 0.84, 0.88], [0.62, 0.83, 0.71]] },
+        { name: 'IMU+GNSS', vals: [[9.39, 14.46, 10.36], [3.83, 8.80, 2.81], [5.61, 7.41, 5.37], [6.47, 12.03, 5.98], [6.28, 7.32, 6.05], [10.83, 12.55, 8.34]] }
+      ],
+      caption: 'Multi-pass fusion · wall faces, three seeds',
+      sub: 'Bright: true poses. Dim: IMU and GNSS poses at 1.2 to 1.3 m. Edge cells are the near-vertical surfaces the oblique passes exist for.'
+    },
     wire: {
       aria: 'Relative MVM error from wire IR drop against device on-resistance, for copper at 300 K, 77 K and 4 K and for an assumed on-chip thin film',
       x: { min: 10, max: 1e5, log: true, label: 'device on-resistance (ohm)' },
