@@ -491,19 +491,19 @@ function drawAimcM(ctx, W, H) {
   ctx.fillRect(0, 0, W, H);
   const mono = (px, a) => { ctx.fillStyle = hair(a); ctx.font = `500 ${px}px "GT America", system-ui, sans-serif`; };
 
-  const left = 62, right = W - 26, top = 62, bot = 330;
+  const left = 74, right = W - 26, top = 62, bot = 330;
   const cols = 12, rows = 8;
   const cw = (right - left) / cols, ch = (bot - top) / rows;
 
   for (let r = 0; r < rows; r++) {
     const y = top + r * ch + ch / 2;
     ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left - 26, y); ctx.lineTo(left, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left - 20, y); ctx.lineTo(left, y); ctx.stroke();
     ctx.fillStyle = '#0b0f16'; ctx.strokeStyle = hair(0.3);
-    ctx.beginPath(); ctx.rect(left - 46, y - ch * 0.3, 20, ch * 0.6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(left - 40, y - ch * 0.3, 20, ch * 0.6); ctx.fill(); ctx.stroke();
   }
   ctx.save();
-  ctx.translate(16, top + (bot - top) / 2);
+  ctx.translate(13, top + (bot - top) / 2);
   ctx.rotate(-Math.PI / 2);
   mono(11, 0.5); ctx.textAlign = 'center';
   ctx.fillText('ROW DRIVERS · ADC', 0, 0);
@@ -578,7 +578,7 @@ function drawHVM(ctx, W, H) {
   ctx.beginPath(); ctx.moveTo(26, 34); ctx.lineTo(W - 26, 34); ctx.stroke();
   mono(11, 0.5); ctx.fillText('HV+ 600 V DC', 26, 26);
 
-  const modW = 168, modH = 60, gapX = 12, gapY = 10;
+  const modW = 168, modH = 60, gapX = 12, gapY = 24;
   for (let m = 0; m < 4; m++) {
     const x = 26 + (m % 2) * (modW + gapX);
     const y = 52 + Math.floor(m / 2) * (modH + gapY);
