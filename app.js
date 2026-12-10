@@ -925,7 +925,8 @@ const aimcRegionsMob = (W, H) => [
   { id: 'cell', x: 28, y: 400, w: 168, h: 126 },
   { id: 'model', x: 226, y: 400, w: 150, h: 126 },
 ];
-plate(
+/* aimc plate is animated in sections.js */
+if (false) plate(
   document.getElementById('aimc-canvas'),
   {
     desk: { W: 1200, H: 672, draw: drawAimc, regions: aimcRegionsDesk },

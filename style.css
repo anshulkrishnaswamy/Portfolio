@@ -338,6 +338,7 @@ footer a:hover { border-color: var(--ink); }
 .plate.space canvas:active { cursor: grabbing; }
 @media (max-width: 640px) { .plate.space canvas { aspect-ratio: 1 / 1; } }
 .plate canvas { border-bottom: 1px solid var(--conc-line); }
+@media (max-width: 640px) { #aimc-canvas { aspect-ratio: 3 / 4; } }
 .readout { border-top: 0; }
 .eyebrow {
   display: inline-block;

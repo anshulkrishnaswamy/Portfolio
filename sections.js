@@ -1451,3 +1451,214 @@ if (skoposEl && skoposRead) {
   spinSkopos(skoposEl, skoposOut);
   skoposOut.idle();
 }
+
+/* ================= AIMC — the device, in section, with the pair ================= */
+
+const AIMCX = {
+  device: {
+    t: 'One device',
+    b: 'A metal-oxide-metal stack whose conductance is the stored weight. Programming moves oxygen vacancies through the oxide until they form a filament between the electrodes; erasing breaks it. Reading is a small bias that leaves the filament where it is, so read and write are the same physical quantity at different amplitudes.',
+    arch: 'Constraint: conductance is set by a filament whose exact shape is not controlled, which is where programming noise and drift come from. The model carries both rather than pretending the write is exact.',
+  },
+  pair: {
+    t: 'Two devices, one weight',
+    b: 'Every weight is a pair. One device is programmed up, the other down, and the column reads the difference of their currents. Positive and negative weights therefore need no negative conductance and no second supply, and the subtraction happens in the wires rather than in a converter.',
+    arch: 'Trade-off: the pair doubles the device count and the write time, and buys the whole signed weight range plus common-mode rejection, since a drift that moves both devices equally cancels in the difference.',
+  },
+  array: {
+    t: 'The array',
+    b: 'Rows are driven at one end and columns end in a virtual ground, which is the circuit the repository solves: exact sparse nodal analysis with the column line\'s own resistance in it. Inputs arrive as voltages on the rows and the multiply-accumulate lands as a current on each column.',
+    arch: 'Constraint: the column line is resistive and every device on it sees a slightly different bias, so IR drop is a modelled error term, not a footnote. The solver exists because that term grows with array size.',
+  },
+  convert: {
+    t: 'The periphery',
+    b: 'Where a converter appears, the repository says so: a converter per column in the classification case, and none at all in the cryogenic decision-tree chain, where the comparison is done in the analog domain and the tree never needs a sampled value.',
+    arch: 'Trade-off: removing the converter removes the dominant energy cost of a conventional accelerator and gives up the ability to look at the number, which is why the no-converter claim only holds for the decision-tree workload.',
+  },
+};
+
+function animateAimc(canvas, out) {
+  const ctx = canvas.getContext('2d');
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const lab = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  let W = 1200, H = 672, anchors = [], t0 = 0;
+
+  function size() {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.round(r.width), h = Math.round(r.height);
+    if (!w || !h) return false;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    W = canvas.width; H = canvas.height;
+    return true;
+  }
+
+  function stack(cx, w, top, st, phase, small) {
+    const hTop = H * (small ? 0.07 : 0.105), hOx = H * (small ? 0.19 : 0.34), hBot = H * (small ? 0.07 : 0.105), hSub = H * 0.026;
+    const x0 = cx - w / 2, x1 = cx + w / 2;
+    // substrate
+    ctx.fillStyle = 'rgba(120,132,150,0.12)';
+    ctx.fillRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
+    ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
+    ctx.strokeRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
+    // oxide
+    ctx.fillStyle = 'rgba(70,86,110,0.20)';
+    ctx.fillRect(x0, top + hTop, w, hOx);
+    ctx.strokeStyle = hair(0.34); ctx.strokeRect(x0, top + hTop, w, hOx);
+    // electrodes
+    ctx.fillStyle = 'rgba(168,182,204,0.34)';
+    ctx.fillRect(x0, top, w, hTop);
+    ctx.strokeStyle = hair(0.55); ctx.strokeRect(x0, top, w, hTop);
+    ctx.fillStyle = 'rgba(168,182,204,0.34)';
+    ctx.fillRect(x0, top + hTop + hOx, w, hBot);
+    ctx.strokeRect(x0, top + hTop + hOx, w, hBot);
+    // leads with travelling current
+    const yTop = top + hTop / 2, yBot = top + hTop + hOx + hBot / 2;
+    ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x0 - 62, yTop); ctx.lineTo(x0, yTop); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, yBot); ctx.lineTo(x1 + 62, yBot); ctx.stroke();
+    ctx.setLineDash([5, 9]);
+    ctx.lineDashOffset = -st * 60;
+    ctx.strokeStyle = 'rgba(150,200,245,0.75)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x0 - 62, yTop); ctx.lineTo(x0, yTop); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, yBot); ctx.lineTo(x1 + 62, yBot); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    // filament: dots from the bottom electrode up; a gap at the top when partly set
+    const n = 11;
+    const fill = 0.15 + 0.85 * st;
+    const oxTop = top + hTop, oxBot = top + hTop + hOx;
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1);
+      const y = oxBot - f * (oxBot - oxTop) * fill;
+      const r = 2.6 + 1.4 * Math.sin(f * Math.PI);
+      ctx.beginPath(); ctx.arc(cx, y, r, 0, 7);
+      ctx.fillStyle = `rgba(196,222,255,${0.30 + 0.55 * st})`; ctx.fill();
+    }
+    if (fill < 0.98) {
+      const gapY = oxBot - fill * (oxBot - oxTop);
+      ctx.strokeStyle = hair(0.22); ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, gapY); ctx.lineTo(cx, oxTop + 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    return { x0, x1, top, yTop, yBot, oxTop, oxBot, cx };
+  }
+
+  function draw(st) {
+    ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+    const mob = W < 700;
+    const w = mob ? W * 0.22 : W * 0.125;
+    const top = mob ? H * 0.13 : H * 0.12;
+    const cxA = mob ? W * 0.28 : W * 0.215;
+    const cxB = mob ? W * 0.72 : W * 0.375;
+    const sA = 0.5 + 0.5 * Math.sin(st * 2.0);
+    const sB = 0.5 + 0.5 * Math.sin(st * 2.0 + Math.PI);
+    const A = stack(cxA, w, top, sA, st, mob);
+    const B = stack(cxB, w, top, sB, st, mob);
+
+    lab('G+', cxA, A.top - 12, 0.72, 'center', 11);
+    lab('G−', cxB, B.top - 12, 0.72, 'center', 11);
+    if (!mob) {
+      lab('TOP ELECTRODE', A.x0 - 74, A.yTop + 3, 0.42, 'right', 9);
+      lab('OXIDE', A.x0 - 74, (A.oxTop + A.oxBot) / 2 + 3, 0.42, 'right', 9);
+      lab('BOTTOM ELECTRODE', A.x0 - 74, A.yBot + 3, 0.42, 'right', 9);
+      lab('FILAMENT', B.x1 + 74, A.oxBot - 10, 0.55, 'left', 9);
+    } else {
+      lab('OXIDE', A.x0 - 10, (A.oxTop + A.oxBot) / 2 + 3, 0.42, 'right', 8);
+      lab('FILAMENT', B.x1 + 10, A.oxBot - 6, 0.50, 'left', 8);
+    }
+
+    // subtraction node
+    const nx = mob ? W * 0.50 : W * 0.535;
+    const ny = mob ? A.yBot + H * 0.09 : A.yBot + H * 0.08;
+    ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(A.x1 + 62, A.yBot); ctx.lineTo(nx - 24, ny - 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(B.x1 + 62, B.yBot); ctx.lineTo(nx - 24, ny + 12); ctx.stroke();
+    ctx.beginPath(); ctx.arc(nx, ny, 22, 0, 7);
+    ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
+    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.3; ctx.stroke();
+    lab('−', nx, ny + 6, 0.85, 'center', 18);
+    if (mob) {
+      ctx.beginPath(); ctx.moveTo(nx, ny + 22); ctx.lineTo(nx, ny + 44); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(nx + 22, ny); ctx.lineTo(nx + 84, ny); ctx.stroke();
+    }
+    if (mob) lab('G+ − G−', nx + 34, ny + 4, 0.72, 'left', 11);
+    else lab('G+ − G−', nx, ny + 44, 0.72, 'center', 11);
+
+    // array of pairs, animated row sweep
+    const ax0 = mob ? W * 0.13 : W * 0.62, ax1 = mob ? W * 0.87 : W * 0.95;
+    const ay0 = mob ? ny + H * 0.10 : H * 0.12, ay1 = mob ? H * 0.86 : H * 0.76;
+    const cols = 6, rows = 4;
+    const cw = (ax1 - ax0) / cols, ch = (ay1 - ay0) / rows;
+    const sweep = Math.floor(st * 1.6) % rows;
+    for (let r = 0; r < rows; r++) {
+      const live = r === sweep;
+      ctx.strokeStyle = live ? 'rgba(150,200,245,0.85)' : hair(0.22);
+      ctx.lineWidth = live ? 1.6 : 1;
+      ctx.beginPath(); ctx.moveTo(ax0 - 18, ay0 + r * ch + ch / 2); ctx.lineTo(ax0, ay0 + r * ch + ch / 2); ctx.stroke();
+      for (let c = 0; c < cols; c++) {
+        const x = ax0 + c * cw, y = ay0 + r * ch;
+        const k = 0.12 + 0.5 * (live ? 1 : 0.35);
+        ctx.fillStyle = `rgba(168,196,232,${k})`;
+        ctx.fillRect(x + cw * 0.18, y + ch * 0.22, cw * 0.20, ch * 0.56);
+        ctx.fillRect(x + cw * 0.56, y + ch * 0.22, cw * 0.20, ch * 0.56);
+        ctx.strokeStyle = hair(live ? 0.42 : 0.20); ctx.lineWidth = 0.8;
+        ctx.strokeRect(x + cw * 0.18, y + ch * 0.22, cw * 0.20, ch * 0.56);
+        ctx.strokeRect(x + cw * 0.56, y + ch * 0.22, cw * 0.20, ch * 0.56);
+      }
+    }
+    for (let c = 0; c < cols; c++) {
+      const x = ax0 + c * cw + cw / 2;
+      ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, ay1); ctx.lineTo(x, ay1 + 18); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 7, ay1 + 18); ctx.lineTo(x + 7, ay1 + 18); ctx.lineTo(x, ay1 + 30);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(150,172,205,0.22)'; ctx.fill();
+      ctx.strokeStyle = hair(0.40); ctx.stroke();
+    }
+    lab(mob ? 'COLUMN CONVERTERS' : 'ONE CONVERTER PER COLUMN', (ax0 + ax1) / 2, ay1 + 48, 0.45, 'center', 9);
+    lab('ROW DRIVERS', ax0 - 22, ay0 - 8, 0.45, 'left', 9);
+
+    anchors = [
+      { id: 'device', x: cxA, y: (A.oxTop + A.oxBot) / 2 },
+      { id: 'pair', x: nx, y: ny },
+      { id: 'array', x: (ax0 + ax1) / 2, y: (ay0 + ay1) / 2 },
+      { id: 'convert', x: (ax0 + ax1) / 2, y: ay1 + 24 },
+    ];
+  }
+
+  function frame(now) {
+    if (!size()) { requestAnimationFrame(frame); return; }
+    if (!t0) t0 = now;
+    const st = (now - t0) / 1000;
+    try { draw(st); } catch (e) {
+      ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ff6b6b'; ctx.font = mono(12); ctx.textAlign = 'left';
+      ctx.fillText('draw error: ' + e.message, 16, 26);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (W / r.width), y = (e.clientY - r.top) * (H / r.height);
+    let best = null, bd = Infinity;
+    anchors.forEach((a) => {
+      const d = Math.hypot(x - a.x, y - a.y);
+      if (d < bd) { bd = d; best = a; }
+    });
+    if (best && bd < 130) out.show(AIMCX[best.id]);
+  });
+  requestAnimationFrame(frame);
+}
+
+const aimcCanvasEl = document.getElementById('aimc-canvas');
+const aimcReadEl = document.getElementById('aimc-read');
+if (aimcCanvasEl && aimcReadEl) {
+  const aimcOut2 = readout(aimcReadEl);
+  animateAimc(aimcCanvasEl, aimcOut2);
+  aimcOut2.idle();
+}
