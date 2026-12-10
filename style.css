@@ -336,6 +336,7 @@ footer a:hover { border-color: var(--ink); }
 .plate.space { background: transparent; background-image: none; box-shadow: none; border-color: rgba(233, 236, 242, 0.14); }
 .plate.space canvas { background: transparent; cursor: grab; }
 .plate.space canvas:active { cursor: grabbing; }
+@media (max-width: 640px) { .plate.space canvas { aspect-ratio: 1 / 1; } }
 .plate canvas { border-bottom: 1px solid var(--conc-line); }
 .readout { border-top: 0; }
 .eyebrow {

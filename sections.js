@@ -1334,9 +1334,9 @@ function spinSkopos(canvas, out) {
     if (auto && !drag) yaw += dt * 0.00016;
 
     ctx.clearRect(0, 0, W, H);
-    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.86);
+    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.60);
     const D = 3.4;
-    const cx = W / 2, cy = H * 0.40;
+    const cx = W / 2, cy = H * (W > 700 ? 0.40 : 0.34);
     const proj = (p) => {
       const q = rot(p);
       const f = D / (D + q[2]);
@@ -1394,8 +1394,13 @@ function spinSkopos(canvas, out) {
     ctx.strokeStyle = 'rgba(233,236,242,0.26)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(cam[0] + 6, cam[1] + 4); ctx.lineTo(cam[0] + 64, cam[1] + 34); ctx.stroke();
     ctx.fillText('CAMERA', cam[0] + 70, cam[1] + 38);
-    ctx.beginPath(); ctx.moveTo(tip[0] + 10, tip[1] - 6); ctx.lineTo(tip[0] + 60, tip[1] - 30); ctx.stroke();
-    ctx.fillText('AIRFRAME · REPRESENTATIVE', tip[0] + 66, tip[1] - 32);
+    if (W < 700) {
+      ctx.beginPath(); ctx.moveTo(16, 22); ctx.lineTo(tip[0], tip[1] - 8); ctx.stroke();
+      ctx.fillText('AIRFRAME · REPRESENTATIVE', 20, 26);
+    } else {
+      ctx.beginPath(); ctx.moveTo(tip[0] + 10, tip[1] - 6); ctx.lineTo(tip[0] + 60, tip[1] - 30); ctx.stroke();
+      ctx.fillText('AIRFRAME · REPRESENTATIVE', tip[0] + 66, tip[1] - 32);
+    }
     ctx.fillStyle = 'rgba(233,236,242,0.45)';
     const lx = 26, ly = H - 26;
     ctx.fillText('FIVE PASSES · 2 NADIR · 3 OBLIQUE 35°', lx, ly);
