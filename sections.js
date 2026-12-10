@@ -1378,13 +1378,11 @@ function flySkopos(canvas, out) {
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const mask = new Uint8Array(100 * 70);
   const STILL = 0.62;
-  let W = 1200, H = 660, yaw = 1.55, pitch = 0, drag = null, last = 0;
-  const pitchBase = () => (W < 700 ? 0.44 : 0.34);
+  let W = 1200, H = 660, yaw = 0.30, pitch = 0.30, drag = null, last = 0;
   let mission = STILL, propPhase = 0;
 
   const rot = (p) => {
-    const pe = pitchBase() + pitch;
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pe), sp = Math.sin(pe);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const x1 = p[0] * cy - p[1] * sy;
     const y1 = p[0] * sy + p[1] * cy;
     return [x1, y1 * cp - p[2] * sp, y1 * sp + p[2] * cp];
@@ -1399,10 +1397,22 @@ function flySkopos(canvas, out) {
     return true;
   }
 
+  // distance-to-edge feather, so the reconstructed boundary closes to the ground plane instead of ending in mid-air
+  function featherField(mask, nx, ny, R) {
+    const d = new Float32Array(nx * ny);
+    for (let k = 0; k < d.length; k++) d[k] = mask[k] ? 1e6 : 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!d[k]) continue; let m = d[k]; if (i > 0) m = Math.min(m, d[k - 1] + 1); if (j > 0) m = Math.min(m, d[k - nx] + 1); d[k] = m; }
+    for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (!d[k]) continue; let m = d[k]; if (i < nx - 1) m = Math.min(m, d[k + 1] + 1); if (j < ny - 1) m = Math.min(m, d[k + nx] + 1); d[k] = m; }
+    const f = new Float32Array(nx * ny);
+    for (let k = 0; k < f.length; k++) { const t = Math.min(1, d[k] / R); f[k] = t * t * (3 - 2 * t); }
+    return f;
+  }
+
   function paint(now) {
     if (!size()) return;
     const SITE = siteData();
     const mobile = W < 700;
+    const VZ = 0.65;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
 
@@ -1411,7 +1421,7 @@ function flySkopos(canvas, out) {
     [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
     let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
     corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
-    const padT = mobile ? 24 : 50, padB = mobile ? 108 : 88, padX = mobile ? 8 : 44;
+    const padT = mobile ? 54 : 62, padB = mobile ? 88 : 96, padX = mobile ? 12 : 30;
     const S = Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
     const ox = (W - (mxx - mnx) * S) / 2 - mnx * S;
     const oy = padT + (H - padT - padB - (mxy - mny) * S) / 2 - mny * S;
@@ -1419,13 +1429,25 @@ function flySkopos(canvas, out) {
 
     const st = skoposPassAt(mission);
     skoposCover(mission, mask);
+    const FE = featherField(mask, SITE.nx, SITE.ny, 3);
+    const ZH = (i, j) => { const v = SITE.Z(i, j); if (v == null) return null; const ci = i < 0 ? 0 : i > SITE.nx - 1 ? SITE.nx - 1 : i; const cj = j < 0 ? 0 : j > SITE.ny - 1 ? SITE.ny - 1 : j; return v * VZ * FE[cj * SITE.nx + ci]; };
 
     // site footprint, always drawn, so an unflown site reads as a surveyed area and not a void
     const foot = [[0, 0], [SITE.w, 0], [SITE.w, SITE.h], [0, SITE.h]].map(([x, y]) => P(x, y, 0));
     ctx.beginPath();
     foot.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
     ctx.closePath();
+    ctx.fillStyle = 'rgba(233,236,242,0.20)'; ctx.fill();
     ctx.strokeStyle = 'rgba(233,236,242,0.10)'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.strokeStyle = 'rgba(233,236,242,0.10)'; ctx.lineWidth = 0.6;
+    for (let gx = 10; gx < SITE.w - 1; gx += 10) {
+      const a = P(gx, 0, 0), b = P(gx, SITE.h, 0);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    for (let gy = 10; gy < SITE.h - 1; gy += 10) {
+      const a = P(0, gy, 0), b = P(SITE.w, gy, 0);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
 
     // the reconstruction: the mesh's own cells, drawn only where a pass has already flown them
     const quads = [];
@@ -1434,7 +1456,7 @@ function flySkopos(canvas, out) {
       for (let i = 0; i + step < SITE.nx; i += step) {
         const m = mask[j * SITE.nx + i];
         if (!m) continue;
-        const z00 = SITE.Z(i, j), z10 = SITE.Z(i + step, j), z11 = SITE.Z(i + step, j + step), z01 = SITE.Z(i, j + step);
+        const z00 = ZH(i, j), z10 = ZH(i + step, j), z11 = ZH(i + step, j + step), z01 = ZH(i, j + step);
         if (z00 == null || z10 == null || z11 == null || z01 == null) continue;
         const x0 = i * SITE.step, y0 = j * SITE.step;
         const x1 = x0 + step * SITE.step, y1 = y0 + step * SITE.step;
@@ -1442,22 +1464,24 @@ function flySkopos(canvas, out) {
         const nn = Math.hypot(...n) || 1;
         const lit = Math.max(0.18, Math.abs((n[0] / nn) * L[0] + (n[1] / nn) * L[1] + (n[2] / nn) * L[2]));
         const hz = (z00 + z10 + z11 + z01) / 4 / 36.84;
+        const sl = Math.min(1, Math.hypot(z10 - z00, z01 - z00) / 3.2);
+        const tone = (1 - 0.62 * sl);
         const c = P((x0 + x1) / 2, (y0 + y1) / 2, (z00 + z10 + z11 + z01) / 4);
         quads.push({
           z: c[2],
           pts: [P(x0, y0, z00), P(x1, y0, z10), P(x1, y1, z11), P(x0, y1, z01)],
-          fill: `rgba(${Math.round(20 + 118 * hz + 54 * lit)},${Math.round(27 + 122 * hz + 56 * lit)},${Math.round(38 + 130 * hz + 58 * lit)},0.94)`,
+          fill: `rgba(${Math.round(48 + (160 * hz + 44 * lit) * tone)},${Math.round(56 + (164 * hz + 46 * lit) * tone)},${Math.round(69 + (170 * hz + 48 * lit) * tone)},0.94)`,
           edge: m & 2 ? 'rgba(198,214,236,0.16)' : 'rgba(198,214,236,0.07)',
         });
         // the walls: a step the obliques had to see, or the domain edge falling away
         if (m & 2) {
-          const zr = SITE.Z(i + step, j), zd = SITE.Z(i, j + step);
+          const zr = ZH(i + step, j), zd = ZH(i, j + step);
           if (zr != null && Math.abs(zr - z00) > 1.4) {
             const zl = Math.min(zr, z00);
-            quads.push({ z: P(x1, y0, zl)[2], pts: [P(x1, y0, z00), P(x1, y0, zr), P(x1, y1, zr), P(x1, y1, z00)], fill: 'rgba(44,52,66,0.92)', edge: 'rgba(198,214,236,0.14)' });
+            quads.push({ z: P(x1, y0, zl)[2], pts: [P(x1, y0, z00), P(x1, y0, zr), P(x1, y1, zr), P(x1, y1, z00)], fill: 'rgba(58,68,86,0.95)', edge: 'rgba(198,214,236,0.14)' });
           }
           if (zd != null && Math.abs(zd - z00) > 1.4) {
-            quads.push({ z: P(x0, y1, Math.min(zd, z00))[2], pts: [P(x0, y1, z00), P(x1, y1, z00), P(x1, y1, zd), P(x0, y1, zd)], fill: 'rgba(38,46,60,0.92)', edge: 'rgba(198,214,236,0.14)' });
+            quads.push({ z: P(x0, y1, Math.min(zd, z00))[2], pts: [P(x0, y1, z00), P(x1, y1, z00), P(x1, y1, zd), P(x0, y1, zd)], fill: 'rgba(50,60,76,0.95)', edge: 'rgba(198,214,236,0.14)' });
           }
         }
       }
@@ -1504,12 +1528,12 @@ function flySkopos(canvas, out) {
     const ay = p.from[1] + (p.to[1] - p.from[1]) * st.q;
     const az = p.from[2] + Math.sin(mission * 26) * 0.5;
     const heading = Math.atan2(p.to[1] - p.from[1], p.to[0] - p.from[0]);
-    const bodyYaw = -heading + Math.PI / 2;
+    const bodyYaw = heading;
     const bodyPitch = p.kind === 'oblique' ? -0.42 : 0;
     const SCALE = mobile ? 14.0 : 13.0;
     const gi = Math.max(0, Math.min(SITE.nx - 1, Math.round(ax / SITE.step)));
     const gj = Math.max(0, Math.min(SITE.ny - 1, Math.round(ay / SITE.step)));
-    const gz = SITE.Z(gi, gj) || 0;
+    const gz = ZH(gi, gj) || 0;
     const GP = P(ax, ay, gz);
     const sg = ctx.createRadialGradient(GP[0], GP[1], 1, GP[0], GP[1], Math.max(8, S * 2.6));
     sg.addColorStop(0, 'rgba(0,0,0,0.42)');
@@ -1518,14 +1542,16 @@ function flySkopos(canvas, out) {
     ctx.beginPath();
     ctx.ellipse(GP[0], GP[1], Math.max(8, S * 2.6), Math.max(4, S * 1.1), 0, 0, 7);
     ctx.fill();
+    // local frame: x forward, y up, z lateral. Forward maps along the pass heading,
+    // up maps to site height, so the airframe sits on the surface the way it flies.
     const xf = (v) => {
       const cy = Math.cos(bodyYaw), sy = Math.sin(bodyYaw);
       const cp = Math.cos(bodyPitch), sp = Math.sin(bodyPitch);
-      const x1 = v[0] * cy - v[2] * sy;
-      const z1 = v[0] * sy + v[2] * cy;
-      const y2 = v[1] * cp - z1 * sp;
-      const z2 = v[1] * sp + z1 * cp;
-      return [ax + x1 * SCALE, ay + y2 * SCALE, az + z2 * SCALE];
+      const fwd = v[0] * cp - v[1] * sp;
+      const up = v[0] * sp + v[1] * cp;
+      const xs = fwd * cy - v[2] * sy;
+      const ys = fwd * sy + v[2] * cy;
+      return [ax + xs * SCALE, ay + ys * SCALE, az + up * SCALE];
     };
     const faces = skoposAirframe(propPhase).map((f) => {
       const pr = f.p.map((v) => P(...xf(v)));
@@ -1604,7 +1630,7 @@ function flySkopos(canvas, out) {
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     yaw += (e.clientX - drag.x) * 0.007;
-    pitch = Math.max(-0.20, Math.min(0.44, pitch + (e.clientY - drag.y) * 0.004));
+    pitch = Math.max(0.10, Math.min(0.80, pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
     if (reduce) paint(0);
   });
