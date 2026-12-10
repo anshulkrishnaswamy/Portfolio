@@ -14403,6 +14403,23 @@ void main(){
     const current = STATIONS[station];
     const mine = HOTSPOTS.filter((h2) => h2.station === station);
     const open = HOTSPOTS.find((h2) => h2.id === selected) ?? null;
+    const panelRef = import_react30.default.useRef(null);
+    const [more, setMore] = import_react30.default.useState(false);
+    import_react30.default.useEffect(() => {
+      const el2 = panelRef.current;
+      if (!el2) return;
+      const check = () => setMore(el2.scrollHeight - el2.scrollTop - el2.clientHeight > 8);
+      const first = window.setTimeout(check, 60);
+      check();
+      el2.addEventListener("scroll", check, { passive: true });
+      const ro2 = new ResizeObserver(check);
+      ro2.observe(el2);
+      return () => {
+        window.clearTimeout(first);
+        el2.removeEventListener("scroll", check);
+        ro2.disconnect();
+      };
+    }, [open, expanded, form]);
     return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-root", "data-form": form, style: { ["--pw-accent"]: ACCENTS[station] }, children: [
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-top", children: [
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-name", children: CONTACT.name }),
@@ -14482,7 +14499,7 @@ void main(){
           )) }),
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-hint", children: travelling ? "moving\u2026" : station === 3 ? "Drag to steer \xB7 tap a ring" : "Drag to look \xB7 tap a ring" })
         ] }),
-        open ? /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-panel", role: "dialog", "aria-label": open.title, children: [
+        open ? /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: `pw-panel${more ? " is-more" : ""}`, ref: panelRef, role: "dialog", "aria-label": open.title, children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-panel-head", children: [
             /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-panel-kicker", children: open.meta ?? "" }),
             /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pw-close", onClick: closePanel, "aria-label": "Close", children: "\u2715" })
@@ -14527,7 +14544,8 @@ void main(){
               ", ",
               open.quote.role
             ] })
-          ] }) : null
+          ] }) : null,
+          more ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("div", { className: "pw-panel-fade", "aria-hidden": "true" }) : null
         ] }) : null
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-body", children: [
