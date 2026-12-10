@@ -772,11 +772,11 @@ function drawStand(canvas, i, phase) {
 
   // the block itself: shoulders and head as one faceless mass
   const bodyGrad = ctx.createLinearGradient(cx - bodyW / 2, headTop, cx + bodyW / 2, slabY);
-  bodyGrad.addColorStop(0, 'rgba(178,174,164,0.30)');
-  bodyGrad.addColorStop(0.45, 'rgba(128,125,118,0.22)');
-  bodyGrad.addColorStop(1, 'rgba(72,70,66,0.20)');
+  bodyGrad.addColorStop(0, 'rgba(196,192,182,0.66)');
+  bodyGrad.addColorStop(0.45, 'rgba(140,137,129,0.52)');
+  bodyGrad.addColorStop(1, 'rgba(74,72,68,0.44)');
   ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = 'rgba(214,210,200,0.34)';
+  ctx.strokeStyle = 'rgba(226,222,212,0.55)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(cx - headW / 2, headBot);
@@ -966,7 +966,7 @@ menu.querySelectorAll('a').forEach((a) =>
 (function stars() {
   const el = document.getElementById('stars');
   if (!el) return;
-  const RATIO = 7380 / 820; // the strip's own proportions
+  const RATIO = 9000 / 1000; // the strip's own proportions
   let range = 0;
   function measure() {
     const rendered = innerWidth * RATIO;
