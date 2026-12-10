@@ -7,6 +7,25 @@ const hair = (a) => `rgba(233,236,242,${a})`;
 /* A box that has just been filled takes a dark edge, so the fill step does the separating and no box
    carries a bright rim. A box drawn on its outlines alone keeps its stroke at full strength: in a
    line-only drawing the outline is the content, not a rim. */
+/* Words are never dimmed. A label drawn at a low alpha is lifted to a legible one; quiet comes from
+   size and letter spacing, not from brightness. */
+(() => {
+  const P = CanvasRenderingContext2D.prototype;
+  const fillText = P.fillText;
+  const rgba = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/;
+  P.fillText = function () {
+    const m = rgba.exec(this.fillStyle);
+    if (m && parseFloat(m[4]) < 0.8) {
+      this.save();
+      this.fillStyle = `rgba(${m[1]},${m[2]},${m[3]},0.84)`;
+      fillText.apply(this, arguments);
+      this.restore();
+      return;
+    }
+    return fillText.apply(this, arguments);
+  };
+})();
+
 (() => {
   const P = CanvasRenderingContext2D.prototype;
   const fillRect = P.fillRect, strokeRect = P.strokeRect;
