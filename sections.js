@@ -887,3 +887,314 @@ if (kryosEl && kryosRead) {
   );
   kryosOut.idle();
 }
+
+/* ================= HESTIA — three-axis companion machine ================= */
+
+const HESTIA = {
+  axes: {
+    t: 'Three axes',
+    b: 'Three revolute joints give the machine its attention: where it faces, how far it leans in, and where it looks. Each axis is a motor, a bearing, an encoder and a control loop, so attention is a mechanical budget rather than a software one.',
+    arch: 'Constraint: every degree of freedom added for expressiveness is also a mass the base has to carry and a loop the controller has to close inside the same period.',
+  },
+  bay: {
+    t: 'The compute bay',
+    b: 'The chassis carries the whole stack: an NVIDIA Jetson Orin with 64 GB of unified memory, and an ESP32 that owns the built-in Bluetooth and Wi-Fi. The operating system and every service on the machine were written from scratch in Rust and Go.',
+    arch: 'Constraint: unified memory is shared between the model weights and everything else the machine runs, so the size of the model is whatever is left after the pipeline has taken its share.',
+  },
+  boundary: {
+    t: 'The boundary',
+    b: 'All inference is computed on the device. That is the requirement the design is built around, not a preference: the speech of the people the machine sits with does not leave the room, which is what makes it deployable in a care setting.',
+    arch: 'Trade-off: with no network to borrow, latency cannot be bought with more compute somewhere else. Every millisecond in the pipeline has to come out of the runtime.',
+  },
+  asr: {
+    t: 'The ear',
+    b: 'Speech recognition runs streaming, emitting partial hypotheses while the person is still talking, so the language model can begin before the sentence is finished.',
+    arch: 'Constraint: partial hypotheses are wrong more often than final ones, so the rest of the pipeline has to be built to revise rather than to commit.',
+  },
+  lm: {
+    t: 'The language model',
+    b: 'Open-source models under a hundred billion parameters — Qwen 3, Kyutai, VoxCPM among them — run with quantized weights, CPU offloading and captured CUDA graphs, so the decode loop does not pay launch overhead on every token.',
+    arch: 'Trade-off: quantization buys memory and speed at the cost of accuracy, and the offload boundary is set by what the unified memory can hold at the latency the conversation allows.',
+  },
+  tts: {
+    t: 'The voice',
+    b: 'Synthesis streams: audio is emitted while the sentence is still being generated, at a rate above one second of speech per second of compute, so the voice never runs dry mid-sentence.',
+    arch: 'Constraint: streaming synthesis trades a little prosody for the delay it removes, which is the right trade for a machine that is meant to be talked over.',
+  },
+  ttfa: {
+    t: 'Time to first audio',
+    b: 'The interval between the end of the person\'s speech and the first frame of the machine\'s voice is the number that decides whether the exchange feels like conversation at all. It is the quantity the pipeline was optimised against.',
+    arch: 'Constraint: it is measured across the whole chain, so any one stage that waits for completion sets the floor for all of them.',
+  },
+  bridge: {
+    t: 'The seam',
+    b: 'Between the model and the hardware sit gRPC, HTTPS and OpenAPI services, MCP servers, and HTTP endpoints written in Go, moving audio and state across the device in real time.',
+    arch: 'Trade-off: a protocol boundary per hop keeps the services independent and adds a copy and a serialisation to every frame that crosses it.',
+  },
+};
+
+function hestiaChain(ctx, W, H, s) {
+  // s: geometry scalars
+  const { bx, by, bw, bh, elbow, head, baseR } = s;
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+
+  // ground datum
+  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W * 0.05, by + 14); ctx.lineTo(W * 0.95, by + 14); ctx.stroke();
+  for (let x = W * 0.05; x < W * 0.95; x += 18) {
+    ctx.beginPath(); ctx.moveTo(x, by + 14); ctx.lineTo(x - 8, by + 23); ctx.stroke();
+  }
+
+  // compute bay
+  ctx.beginPath(); ctx.rect(bx - bw / 2, by - bh, bw, bh);
+  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
+  ctx.strokeStyle = hair(0.46); ctx.lineWidth = 1.2; ctx.stroke();
+  label('ORIN', bx - bw / 2 + 14, by - bh + bh * 0.42, 0.62, 'left', 10);
+  label('ESP32', bx - bw / 2 + 14, by - bh + bh * 0.78, 0.42, 'left', 10);
+  ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bx - bw / 2 + 14, by - bh + bh * 0.56); ctx.lineTo(bx + bw / 2 - 14, by - bh + bh * 0.56); ctx.stroke();
+
+  // base turret
+  ctx.beginPath(); ctx.ellipse(bx, by - bh - 6, baseR, baseR * 0.28, 0, 0, 7);
+  ctx.fillStyle = 'rgba(150,172,205,0.13)'; ctx.fill();
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.3; ctx.stroke();
+
+  // axis 1: rotation about the vertical
+  const a1x = bx, a1y0 = by - bh - 6, a1y1 = elbow[1];
+  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(a1x, a1y0); ctx.lineTo(a1x, a1y1 - 40); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.ellipse(a1x, a1y0 + 6, baseR * 0.9, baseR * 0.26, 0, 0.25, Math.PI - 0.25); ctx.strokeStyle = hair(0.5); ctx.stroke();
+
+  // link 1
+  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(bx, a1y0); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
+  ctx.strokeStyle = hair(0.14); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bx, a1y0); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
+
+  // link 2
+  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(elbow[0], elbow[1]); ctx.lineTo(head[0], head[1]); ctx.stroke();
+
+  // joint 2
+  ctx.beginPath(); ctx.arc(elbow[0], elbow[1], 13, 0, 7);
+  ctx.fillStyle = '#04060b'; ctx.fill();
+  ctx.strokeStyle = hair(0.6); ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(elbow[0], elbow[1], 21, -2.5, -0.9); ctx.strokeStyle = hair(0.4); ctx.lineWidth = 1; ctx.stroke();
+
+  // joint 3 + head
+  ctx.beginPath(); ctx.arc(head[0], head[1], 10, 0, 7);
+  ctx.fillStyle = '#04060b'; ctx.fill();
+  ctx.strokeStyle = hair(0.6); ctx.lineWidth = 1.3; ctx.stroke();
+  const hx = head[0], hy = head[1];
+  ctx.beginPath();
+  ctx.moveTo(hx - 30, hy - 16); ctx.lineTo(hx + 30, hy - 16);
+  ctx.quadraticCurveTo(hx + 40, hy - 16, hx + 40, hy - 4);
+  ctx.quadraticCurveTo(hx + 40, hy + 10, hx + 28, hy + 10);
+  ctx.lineTo(hx - 28, hy + 10);
+  ctx.quadraticCurveTo(hx - 40, hy + 10, hx - 40, hy - 4);
+  ctx.quadraticCurveTo(hx - 40, hy - 16, hx - 30, hy - 16);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.2; ctx.stroke();
+  // mic aperture
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath(); ctx.arc(hx - 16 + i * 8, hy - 3, 1.7, 0, 7);
+    ctx.fillStyle = hair(0.5); ctx.fill();
+  }
+  // look direction
+  ctx.strokeStyle = hair(0.3); ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
+  ctx.beginPath(); ctx.moveTo(hx + 44, hy - 6); ctx.lineTo(hx + 118, hy - 22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hx + 44, hy + 2); ctx.lineTo(hx + 118, hy + 20); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // device boundary
+  const bxx = W * 0.10, byy = H * 0.10, bww = W * 0.80, bhh = H * 0.78;
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+  ctx.strokeRect(bxx, byy, bww, bhh);
+  ctx.setLineDash([]);
+  label('DEVICE BOUNDARY · NO EGRESS', bxx + 10, byy - 10, 0.45, 'left', 9);
+
+  return [
+    { id: 'axes', x: a1x, y: a1y0 },
+    { id: 'bay', x: bx, y: by - bh / 2 },
+    { id: 'boundary', x: bxx + bww, y: byy + bhh },
+  ];
+}
+
+function drawHestia(ctx, W, H) {
+  return hestiaChain(ctx, W, H, {
+    bx: W * 0.335, by: H * 0.86, bw: 196, bh: 76,
+    baseR: 92,
+    elbow: [W * 0.605, H * 0.52],
+    head: [W * 0.525, H * 0.225],
+  });
+}
+
+function drawHestiaM(ctx, W, H) {
+  return hestiaChain(ctx, W, H, {
+    bx: W * 0.40, by: H * 0.84, bw: 118, bh: 54,
+    baseR: 54,
+    elbow: [W * 0.56, H * 0.50],
+    head: [W * 0.46, H * 0.26],
+  });
+}
+
+/* ---- the pipeline plate ---- */
+
+function pipeBlocks(W, H, mob) {
+  const names = ['MIC', 'ASR', 'LM', 'TTS', 'SPEAKER'];
+  if (mob) {
+    const y0 = 74, gap = 78, bw = W * 0.5, bh = 50;
+    return names.map((n, i) => ({ n, x: W * 0.14, y: y0 + i * gap, w: bw, h: bh }));
+  }
+  const bw = W * 0.135, bh = 62, gap = (W * 0.72 - bw * 5) / 4, y = H * 0.30;
+  return names.map((n, i) => ({ n, x: W * 0.14 + i * (bw + gap), y, w: bw, h: bh }));
+}
+
+function drawPath(ctx, W, H) {
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+  const B = pipeBlocks(W, H, false);
+
+  B.forEach((b, i) => {
+    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'center';
+    ctx.fillText(b.n, b.x + b.w / 2, b.y + b.h / 2 + 4);
+    if (i < B.length - 1) {
+      const x0 = b.x + b.w, x1 = B[i + 1].x, my = b.y + b.h / 2;
+      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0 + 4, my); ctx.lineTo(x1 - 8, my); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 - 8, my); ctx.lineTo(x1 - 15, my - 4); ctx.lineTo(x1 - 15, my + 4);
+      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
+    }
+  });
+
+  // TTFA track under the chain
+  const ty = H * 0.70;
+  const x0 = B[1].x, x1 = B[3].x + B[3].w;
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, ty); ctx.lineTo(x1, ty); ctx.stroke();
+  [x0, x1].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, ty - 7); ctx.lineTo(x, ty + 7); ctx.stroke(); });
+  label('END OF SPEECH', x0, ty + 26, 0.55, 'center', 9);
+  label('FIRST AUDIO', x1, ty + 26, 0.55, 'center', 9);
+  label('TTFA', x0 + (x1 - x0) * 0.27, ty - 12, 0.72, 'center', 10);
+
+  // the seam under the language model: the ESP32 and the service protocols
+  const b = B[2];
+  const bx0 = b.x + b.w / 2;
+  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+  ctx.beginPath(); ctx.moveTo(bx0, b.y + b.h + 2); ctx.lineTo(bx0, ty + 22); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = hair(0.62); ctx.font = mono(9); ctx.textAlign = 'center';
+  ctx.fillText('ESP32 · BLE / WI-FI', bx0, ty + 36);
+  ctx.fillStyle = hair(0.42); ctx.font = mono(9);
+  ctx.fillText('gRPC · HTTPS · OPENAPI · MCP', bx0, ty + 52);
+  const eb = { x: bx0, y: ty + 44 };
+
+  // boundary
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+  ctx.strokeRect(W * 0.07, H * 0.10, W * 0.86, H * 0.80);
+  ctx.setLineDash([]);
+  label('DEVICE BOUNDARY · NO EGRESS', W * 0.07 + 10, H * 0.10 - 10, 0.45, 'left', 9);
+
+  return [
+    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
+    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
+    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
+    { id: 'ttfa', x: (x0 + x1) / 2, y: ty },
+    { id: 'bridge', x: eb.x, y: eb.y },
+    { id: 'boundary', x: W * 0.07 + W * 0.86, y: H * 0.10 + H * 0.80 },
+  ];
+}
+
+function drawPathM(ctx, W, H) {
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+  const B = pipeBlocks(W, H, true);
+  B.forEach((b, i) => {
+    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'left';
+    ctx.fillText(b.n, b.x + 14, b.y + b.h / 2 + 4);
+    if (i < B.length - 1) {
+      const cx = b.x + b.w / 2;
+      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 3); ctx.lineTo(cx, b.y + b.h + 20); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 22); ctx.lineTo(cx - 4, b.y + b.h + 15); ctx.lineTo(cx + 4, b.y + b.h + 15);
+      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
+    }
+  });
+  // TTFA beside the stack
+  const ty = B[1].y + 6, tb = B[3].y + B[3].h - 6;
+  const tx = W * 0.80;
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, tb); ctx.stroke();
+  [ty, tb].forEach((y) => { ctx.beginPath(); ctx.moveTo(tx - 6, y); ctx.lineTo(tx + 6, y); ctx.stroke(); });
+  ctx.save(); ctx.translate(tx + 22, (ty + tb) / 2); ctx.rotate(-Math.PI / 2);
+  label('TTFA', 0, 0, 0.7, 'center', 10); ctx.restore();
+
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+  ctx.strokeRect(W * 0.06, 22, W * 0.88, H - 52);
+  ctx.setLineDash([]);
+  label('NO EGRESS', W * 0.06 + 10, 16, 0.45, 'left', 9);
+
+  return [
+    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
+    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
+    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
+    { id: 'ttfa', x: tx, y: (ty + tb) / 2 },
+    { id: 'bridge', x: B[2].x + B[2].w - 14, y: B[2].y + B[2].h / 2 },
+    { id: 'boundary', x: W * 0.06 + W * 0.88, y: H - 30 },
+  ];
+}
+
+const hestiaEl = document.getElementById('hestia-canvas');
+const hestiaRead = document.getElementById('hestia-read');
+if (hestiaEl && hestiaRead) {
+  const hestiaOut = readout(hestiaRead);
+  let hestiaAnchors = [];
+  plate(
+    hestiaEl,
+    {
+      desk: { W: 1200, H: 640, draw: (c, w, h) => { hestiaAnchors = drawHestia(c, w, h); }, regions: () => hestiaAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+      mob: { W: 400, H: 470, draw: (c, w, h) => { hestiaAnchors = drawHestiaM(c, w, h); }, regions: () => hestiaAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+    },
+    (id) => hestiaOut.show(HESTIA[id]),
+  );
+  hestiaOut.idle();
+}
+
+const pathEl = document.getElementById('path-canvas');
+const pathRead = document.getElementById('path-read');
+if (pathEl && pathRead) {
+  const pathOut = readout(pathRead);
+  let pathAnchors = [];
+  plate(
+    pathEl,
+    {
+      desk: { W: 1200, H: 420, draw: (c, w, h) => { pathAnchors = drawPath(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+      mob: { W: 400, H: 520, draw: (c, w, h) => { pathAnchors = drawPathM(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+    },
+    (id) => pathOut.show(HESTIA[id]),
+  );
+  pathOut.idle();
+}

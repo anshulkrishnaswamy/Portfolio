@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=kryos3">
+<link rel="stylesheet" href="./style.css?v=hestia2">
 </head>
 <body>
 
@@ -36,7 +36,8 @@
   <a href="#aimc"><em>MNEMOSYNE-4b</em>AIMC</a>
   <a href="#hv"><em>KERAUNOS-2c</em>Pravaig</a>
   <a href="#kryos"><em>KRYOS-5c</em>CFRP tank</a>
-  <a href="#mentors">The people who checked it</a>
+  <a href="#hestia"><em>HESTIA-3d</em>Companion robot</a>
+  <a href="#mentors">Referrals</a>
 </nav>
 
 <main>
@@ -89,8 +90,27 @@
     </div>
   </section>
 
+  <section id="hestia">
+    <div class="wrap">
+      <p class="epithet">HESTIA-3d</p>
+      <h2>Companion robot</h2>
+      <p class="lede">A three-axis machine for elder care centres, on a chassis that carries its own compute. The requirement that shapes it is not mechanical: the speech of the people it sits with is inferred on the device and does not leave the room, because that is what makes it deployable where it is meant to be. Everything downstream follows from that one constraint. A model small enough to share unified memory with the operating system, a pipeline that streams instead of waiting for a finished sentence, and a service layer that moves audio and state between the model and the hardware with no network in the path. The cost is latency, and the latency is bought back in the runtime: captured CUDA graphs, weights offloaded to the CPU, quantized models, and a chain built to emit its first audio frame as early as the first tokens allow.</p>
+      <div class="plate">
+        <canvas id="hestia-canvas" aria-label="Three-revolute-axis machine: base turret, two links, head with microphone aperture, and the compute bay carrying an NVIDIA Jetson Orin and an ESP32 inside the device boundary"></canvas>
+        <div class="plate-bar"><span>Three-axis chain · compute bay on the base</span><span>Jetson Orin · ESP32 · Rust &amp; Go services</span></div>
+      </div>
+      <div class="readout" id="hestia-read"></div>
+      <div class="plate">
+        <canvas id="path-canvas" aria-label="Speech-to-speech pipeline inside the device boundary: microphone, streaming speech recognition, language model with CPU offload and quantization, streaming synthesis, speaker, and the interval from end of speech to first audio marked as TTFA"></canvas>
+        <div class="plate-bar"><span>Speech to speech · device-side budget</span><span>CUDA graphs · offload · quantization</span></div>
+      </div>
+      <div class="readout" id="path-read"></div>
+    </div>
+  </section>
+
   <section id="mentors">
     <div class="wrap">
+      <h2>Referrals</h2>
       <div class="stands">
         <div class="stand" role="button" tabindex="0">
           <div class="stand-meta">
@@ -135,7 +155,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=kryos3"></script>
-<script src="./sections.js?v=kryos3"></script>
+<script src="./app.js?v=hestia2"></script>
+<script src="./sections.js?v=hestia2"></script>
 </body>
 </html>
