@@ -24,17 +24,16 @@ formwork joint does not land in the same place three times.
 
 Background field. See the commit that introduced it for provenance.
 
-## assets/concrete-slab.jpg and assets/concrete-card-1.jpg
+## assets/concrete-slab.jpg
 
-One material for the whole page: the same wall, one crop, one tint.
+One material for the whole page: the same wall, one crop, one tint, on every surface.
 
 - Source: Poly Haven, "Concrete Slab Wall", https://polyhaven.com/a/concrete_slab_wall
 - Licence: CC0 1.0 Universal, public domain dedication, no attribution required
   (https://polyhaven.com/license). Credit given here for provenance.
-- `concrete-slab.jpg`: the cleanest 250 x 152 pixel window of the 1k diffuse map, chosen by scanning
-  the map for the window with the fewest bright pixels, low-passed to the size it is displayed at,
-  with its highs clipped about one sigma above the slab's own base so no blotch reads as a blemish,
-  then normalised to one mean and cooled with one set of channel values. Every panel, readout and
-  caption bar on the page uses this single crop at one scrim, so there are no joins to find.
-- `concrete-card-1.jpg`: the same treatment applied to the window that carries the formwork joint,
-  used on the three referral cards, where the joint sits in the lower third.
+- The cleanest 250 x 152 pixel window of the 1k diffuse map, found by scanning the map for the
+  window with the fewest bright pixels and no formwork joint in frame, low-passed to the size it is
+  displayed at, highs clipped about one sigma above the slab's own base so no blotch reads as a
+  blemish, normalised to one mean and cooled with one set of channel values. Every panel, readout,
+  caption bar and referral card uses this single crop at one scrim, so there is no seam, joint,
+  stripe or tone step anywhere on the page.

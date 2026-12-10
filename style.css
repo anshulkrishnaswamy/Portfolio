@@ -199,13 +199,12 @@ h2 {
   gap: 16px;
   padding: 9px 14px;
   border-top: 1px solid rgba(0, 0, 0, 0.55);
-  /* the same slab and tint; a bar is only 30px tall, so it is scaled to its width and sampled
-     from the middle of the crop rather than zoomed by cover, which would land on one band */
+  /* the same crop, the same tint, the same scrim as every other surface */
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.86), rgba(7, 9, 13, 0.90)),
+    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
     url("assets/concrete-slab.jpg");
-  background-size: 100% 480px, 100% 480px;
-  background-position: center top, center top;
+  background-size: cover, cover;
+  background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -553,14 +552,14 @@ footer {
 
 /* card surface: slightly aged exposed concrete, kept low so the quote stays the brightest thing on the card.
    Source and licence for the texture are recorded in assets/CREDITS.md. */
-/* The referral cards are a slab of the same wall as everything else, at the same tint and the
-   same scrim; the crop carries the formwork joint, placed so it sits in the lower third of the
-   card. Source and licence: assets/CREDITS.md */
+/* The referral cards are the same crop, the same tint and the same scrim as the compute bay and
+   every other surface: one continuous tone, nothing in the crop that reads as a seam.
+   Source and licence: assets/CREDITS.md */
 .stand {
   background-color: #0b0c10;
   background-image:
     linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
-    url("assets/concrete-card-1.jpg");
+    url("assets/concrete-slab.jpg");
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
