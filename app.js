@@ -1009,25 +1009,4 @@ menu.querySelectorAll('a').forEach((a) =>
   a.addEventListener('click', () => { menu.hidden = true; }),
 );
 
-/* ---------------------------------------------------------- star strip */
-(function stars() {
-  const inner = document.getElementById('stars-inner');
-  if (!inner) return;
-  const RATIO = 1454 / 760;      // the strip tile's own proportions
-  let tile = 0, last = -1;
-  function measure() {
-    tile = inner.clientWidth * RATIO;
-    last = -1;
-    move();
-  }
-  function move() {
-    if (!tile) return;
-    const y = scrollY % tile;     // the strip pastes over itself as the page scrolls
-    if (y === last) return;
-    last = y;
-    inner.style.transform = 'translate3d(0,' + (-y).toFixed(1) + 'px,0)';
-  }
-  addEventListener('scroll', move, { passive: true });
-  addEventListener('resize', measure);
-  measure();
-})();
+/* background is a single fixed image; nothing moves with scroll */
