@@ -888,6 +888,291 @@ if (kryosEl && kryosRead) {
   kryosOut.idle();
 }
 
+
+/* --------------------------------------------------- Kryos: fluid path */
+const FLUID = {
+  vessel: {
+    t: 'The vessel',
+    b: 'The tank holds the cryogen and the insulation around it sets how fast the fluid leaves. Everything else in this diagram exists to fill it, hold its pressure, read its state or take the gas it loses.',
+    arch: 'Constraint: the vessel is the only element here whose losses are continuous. Every other block acts in discrete events; the tank loses cold all the time.',
+  },
+  vent: {
+    t: 'The vent',
+    b: 'Boil-off has to go somewhere. The vent path takes vaporised fluid away from the vessel and either recovers it or dumps it, and the pressure the vessel sits at is set by where that path opens.',
+    arch: 'Trade-off: holding a higher pressure suppresses boil-off and adds wall mass; venting at a lower pressure saves mass and costs fluid.',
+  },
+  relief: {
+    t: 'The relief path',
+    b: 'The relief path is the last line of defence: a valve sized so that no credible heat load or fill rate can push the vessel past its limit. It is separate from the vent because it exists for a different event.',
+    arch: 'Constraint: a relief path is a hole in the insulation by definition, so the component that keeps the vessel safe is also a continuous heat leak.',
+  },
+  pressurant: {
+    t: 'The pressurant',
+    b: 'A regulated gas supply holds the vessel above the pressure the transfer needs. As fluid leaves, the regulator admits more gas to hold that pressure, so the flow rate is set here rather than by the pump.',
+    arch: 'Trade-off: pressurant gas is carried mass, and the pressure it holds is bought against wall thickness and against the boil-off rate.',
+  },
+  fill: {
+    t: 'Fill and drain',
+    b: 'One coupling carries fluid both ways. Filling a warm vessel means the first fluid boils on contact, so chilldown and fill are the same operation seen at two temperatures.',
+    arch: 'Constraint: the coupling is the coldest accessible point on the vehicle and the one place where the fluid path is opened by hand.',
+  },
+  sensors: {
+    t: 'The instruments',
+    b: 'Level, pressure and temperature are the three states the loop needs. Pressure and temperature are ordinary transducers; level in a cryogen is the difficult one, because the fluid boils, stratifies and moves.',
+    arch: 'Constraint: every instrument is a penetration through the insulation, and every penetration is a heat leak that the reading has to be worth.',
+  },
+  controller: {
+    t: 'The controller',
+    b: 'The controller reads the three states and drives the valves: vent, relief, fill and the pressurant regulator. Each drive is a command out and a position back, so the loop knows what it asked for and what the valve did.',
+    arch: 'Constraint: the sequence is only as good as the valve feedback. A commanded vent that did not open looks exactly like a vent that opened, until the pressure disagrees.',
+  },
+  telemetry: {
+    t: 'Telemetry',
+    b: 'Everything the controller knows leaves the vehicle as a time-stamped stream: the three states, each valve command and each valve position. That record is what the sequence is reconstructed from afterwards.',
+    arch: 'Constraint: the sample rate that makes an anomaly visible is the same rate that makes the record large, so the two are traded before the run rather than after it.',
+  },
+};
+
+function drawFluid(ctx, W, H) {
+  const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a, align, px) => {
+    ctx.font = mono(px || 9);
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.textAlign = align || 'left';
+    ctx.fillText(txt, x, y);
+    ctx.textAlign = 'left';
+  };
+  const fluid = (a) => { ctx.strokeStyle = hair(a == null ? 0.5 : a); ctx.lineWidth = 1; ctx.setLineDash([]); };
+  const signal = (a) => { ctx.strokeStyle = hair(a == null ? 0.38 : a); ctx.lineWidth = 0.9; ctx.setLineDash([3, 3]); };
+  const arrow = (x, y, dx, dy, a) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - dx * 5 - dy * 3, y - dy * 5 - dx * 3);
+    ctx.lineTo(x - dx * 5 + dy * 3, y - dy * 5 + dx * 3);
+    ctx.closePath();
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.fill();
+  };
+  const valve = (x, y, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.8);
+    ctx.lineTo(x - r, y + r * 0.8); ctx.lineTo(x + r, y - r * 0.8);
+    ctx.closePath();
+    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+  };
+
+  /* vessel */
+  const x0 = 200, x1 = 380, cy = 360, R = 110, rx = 42;
+  ctx.beginPath();
+  ctx.moveTo(x0, cy - R);
+  ctx.lineTo(x1, cy - R);
+  ctx.ellipse(x1, cy, rx, R, 0, -Math.PI / 2, Math.PI / 2, false);
+  ctx.lineTo(x0, cy + R);
+  ctx.ellipse(x0, cy, rx, R, 0, Math.PI / 2, Math.PI * 1.5, false);
+  ctx.closePath();
+  ctx.strokeStyle = hair(0.62); ctx.lineWidth = 1.1; ctx.setLineDash([]); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x0 + 7, cy - R + 6);
+  ctx.lineTo(x1 - 7, cy - R + 6);
+  ctx.ellipse(x1 - 7, cy, rx - 7, R - 6, 0, -Math.PI / 2, Math.PI / 2, false);
+  ctx.lineTo(x0 + 7, cy + R - 6);
+  ctx.ellipse(x0 + 7, cy, rx - 7, R - 6, 0, Math.PI / 2, Math.PI * 1.5, false);
+  ctx.closePath();
+  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 0.8; ctx.stroke();
+  label('VESSEL', 290, cy + R - 18, 0.34, 'center', 8);
+
+  /* vent and relief */
+  fluid(0.5);
+  ctx.beginPath(); ctx.moveTo(250, cy - R); ctx.lineTo(250, 120); ctx.lineTo(424, 120); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(430, 120); ctx.lineTo(430, 62); ctx.stroke();
+  arrow(430, 58, 0, -1, 0.5);
+  valve(430, 120, 9);
+  label('VENT · BOIL-OFF', 430, 40, 0.55, 'center', 9);
+
+  ctx.beginPath(); ctx.moveTo(330, cy - R); ctx.lineTo(330, 176); ctx.lineTo(554, 176); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(560, 176); ctx.lineTo(560, 62); ctx.stroke();
+  arrow(560, 58, 0, -1, 0.5);
+  valve(560, 176, 9);
+  label('RELIEF · ATMOSPHERE', 560, 26, 0.55, 'center', 9);
+
+  /* pressurant */
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.strokeRect(60, 320, 78, 78);
+  label('PRESSURANT', 99, 366, 0.45, 'center', 8);
+  ctx.beginPath(); ctx.moveTo(138, 360); ctx.lineTo(200, 360); ctx.stroke();
+  valve(170, 360, 8);
+  label('REGULATOR', 178, 352, 0.34, 'left', 8);
+
+  /* fill and drain */
+  ctx.beginPath(); ctx.moveTo(290, cy + R); ctx.lineTo(290, 548); ctx.lineTo(66, 548); ctx.stroke();
+  ctx.beginPath(); ctx.arc(58, 548, 8, 0, Math.PI * 2); ctx.stroke();
+  label('FILL / DRAIN', 40, 578, 0.45, 'left', 8);
+
+  /* controller */
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.strokeRect(660, 300, 250, 130);
+  label('CONTROLLER', 676, 322, 0.55, 'left', 9);
+  ctx.beginPath(); ctx.moveTo(660, 334); ctx.lineTo(910, 334); ctx.strokeStyle = hair(0.14); ctx.stroke();
+  ['CHILLDOWN', 'PRESSURISATION', 'TOPPING', 'IGNITION', 'RELEASE'].forEach((ph, i) => {
+    label(ph, 676, 356 + i * 15, 0.30, 'left', 8);
+  });
+  label('SEQUENCE', 890, 356, 0.20, 'right', 7);
+
+  /* instrument taps */
+  const taps = [[380, 312, 'LEVEL'], [380, 352, 'PRESSURE'], [380, 408, 'TEMPERATURE']];
+  taps.forEach(([x, y, name]) => {
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = hair(0.55); ctx.fill();
+    signal(0.34);
+    ctx.beginPath(); ctx.moveTo(x + 4, y); ctx.lineTo(660, y); ctx.stroke();
+    label(name, 500, y - 5, 0.34, 'left', 8);
+  });
+
+  /* command bus and valve drives */
+  signal(0.34);
+  ctx.beginPath(); ctx.moveTo(700, 300); ctx.lineTo(700, 196); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(700, 232); ctx.lineTo(430, 232); ctx.lineTo(430, 132); ctx.stroke();
+  arrow(430, 134, 0, -1, 0.34);
+  ctx.beginPath(); ctx.moveTo(700, 196); ctx.lineTo(560, 196); ctx.lineTo(560, 188); ctx.stroke();
+  arrow(560, 188, 0, -1, 0.34);
+  ctx.beginPath(); ctx.moveTo(700, 430); ctx.lineTo(700, 508); ctx.lineTo(300, 508); ctx.stroke();
+  arrow(302, 508, -1, 0, 0.34);
+  label('VALVE DRIVE', 706, 214, 0.3, 'left', 8);
+
+  /* regulator drive */
+  ctx.beginPath(); ctx.moveTo(760, 300); ctx.lineTo(760, 262); ctx.lineTo(170, 262); ctx.lineTo(170, 344); ctx.stroke();
+  arrow(170, 346, 0, -1, 0.34);
+
+  /* telemetry */
+  fluid(0.5);
+  ctx.beginPath(); ctx.moveTo(910, 366); ctx.lineTo(1070, 366); ctx.stroke();
+  arrow(1076, 366, 1, 0, 0.5);
+  label('TELEMETRY', 1086, 369, 0.5, 'left', 9);
+  label('OUT', 1086, 382, 0.35, 'left', 8);
+
+  return [
+    { id: 'vessel', x: 290, y: cy },
+    { id: 'vent', x: 430, y: 120 },
+    { id: 'relief', x: 560, y: 176 },
+    { id: 'pressurant', x: 99, y: 360 },
+    { id: 'fill', x: 58, y: 548 },
+    { id: 'sensors', x: 500, y: 352 },
+    { id: 'controller', x: 785, y: 400 },
+    { id: 'telemetry', x: 1020, y: 366 },
+  ];
+}
+
+function drawFluidM(ctx, W, H) {
+  const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a, align, px) => {
+    ctx.font = mono(px || 8);
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.textAlign = align || 'left';
+    ctx.fillText(txt, x, y);
+    ctx.textAlign = 'left';
+  };
+  const arrow = (x, y, dx, dy, a) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - dx * 5 - dy * 3, y - dy * 5 - dx * 3);
+    ctx.lineTo(x - dx * 5 + dy * 3, y - dy * 5 + dx * 3);
+    ctx.closePath();
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.fill();
+  };
+  const valve = (x, y, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x - r, y - r * 0.8); ctx.lineTo(x + r, y + r * 0.8);
+    ctx.lineTo(x - r, y + r * 0.8); ctx.lineTo(x + r, y - r * 0.8);
+    ctx.closePath();
+    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+  };
+
+  const x0 = 96, x1 = 236, cy = 172, R = 62, rx = 26;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(x0, cy - R);
+  ctx.lineTo(x1, cy - R);
+  ctx.ellipse(x1, cy, rx, R, 0, -Math.PI / 2, Math.PI / 2, false);
+  ctx.lineTo(x0, cy + R);
+  ctx.ellipse(x0, cy, rx, R, 0, Math.PI / 2, Math.PI * 1.5, false);
+  ctx.closePath();
+  ctx.strokeStyle = hair(0.62); ctx.lineWidth = 1.1; ctx.stroke();
+  label('VESSEL', 166, cy + R - 14, 0.34, 'center', 8);
+
+  /* vent and relief, up and to the right */
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(126, cy - R); ctx.lineTo(126, 62); ctx.lineTo(250, 62); ctx.stroke();
+  valve(262, 62, 8);
+  ctx.beginPath(); ctx.moveTo(270, 62); ctx.lineTo(320, 62); ctx.stroke();
+  arrow(324, 62, 1, 0, 0.5);
+  label('VENT', 250, 46, 0.5, 'left', 8);
+
+  ctx.beginPath(); ctx.moveTo(196, cy - R); ctx.lineTo(196, 96); ctx.lineTo(250, 96); ctx.stroke();
+  valve(262, 96, 8);
+  ctx.beginPath(); ctx.moveTo(270, 96); ctx.lineTo(320, 96); ctx.stroke();
+  arrow(324, 96, 1, 0, 0.5);
+  label('RELIEF', 250, 112, 0.5, 'left', 8);
+
+  /* pressurant and fill */
+  ctx.strokeRect(20, 250, 62, 46);
+  label('PRESSURANT', 51, 277, 0.42, 'center', 7);
+  ctx.beginPath(); ctx.moveTo(82, 273); ctx.lineTo(120, 273); ctx.stroke();
+  valve(101, 273, 7);
+
+  ctx.beginPath(); ctx.moveTo(166, cy + R); ctx.lineTo(166, 348); ctx.lineTo(46, 348); ctx.stroke();
+  ctx.beginPath(); ctx.arc(38, 348, 7, 0, Math.PI * 2); ctx.stroke();
+  label('FILL / DRAIN', 24, 374, 0.42, 'left', 7);
+
+  /* controller and instruments */
+  ctx.strokeRect(40, 404, 300, 112);
+  label('CONTROLLER', 54, 424, 0.55, 'left', 8);
+  ['CHILLDOWN', 'PRESSURISATION', 'TOPPING', 'IGNITION', 'RELEASE'].forEach((ph, i) => {
+    label(ph, 54, 444 + i * 13, 0.30, 'left', 7);
+  });
+  const taps = [[268, 152, 'LEVEL'], [268, 176, 'PRESSURE'], [268, 206, 'TEMP']];
+  taps.forEach(([x, y, name]) => {
+    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = hair(0.55); ctx.fill();
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = hair(0.32); ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(x + 3, y); ctx.lineTo(340, y); ctx.lineTo(340, 404); ctx.stroke();
+    ctx.setLineDash([]);
+    label(name, x + 7, y - 4, 0.32, 'left', 7);
+  });
+
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(340, 452); ctx.lineTo(372, 452); ctx.stroke();
+  arrow(380, 452, 1, 0, 0.5);
+  label('TELEMETRY', 348, 470, 0.42, 'left', 7);
+
+  return [
+    { id: 'vessel', x: 166, y: cy },
+    { id: 'vent', x: 262, y: 62 },
+    { id: 'relief', x: 262, y: 96 },
+    { id: 'pressurant', x: 51, y: 273 },
+    { id: 'fill', x: 38, y: 348 },
+    { id: 'sensors', x: 300, y: 176 },
+    { id: 'controller', x: 190, y: 446 },
+    { id: 'telemetry', x: 372, y: 452 },
+  ];
+}
+
+const fluidEl = document.getElementById('fluid-canvas');
+const fluidRead = document.getElementById('fluid-read');
+if (fluidEl && fluidRead) {
+  const fluidOut = readout(fluidRead);
+  let fluidAnchors = [];
+  plate(
+    fluidEl,
+    {
+      desk: { W: 1200, H: 640, draw: (c, w, h) => { fluidAnchors = drawFluid(c, w, h); }, regions: () => fluidAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
+      mob: { W: 400, H: 520, draw: (c, w, h) => { fluidAnchors = drawFluidM(c, w, h); }, regions: () => fluidAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
+    },
+    (id) => fluidOut.show(FLUID[id]),
+  );
+  fluidOut.idle();
+}
+
 /* ================= HESTIA — three-axis companion machine ================= */
 
 const HESTIA = {

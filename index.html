@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=energy1">
+<link rel="stylesheet" href="./style.css?v=fluid1">
 </head>
 <body>
 
@@ -94,6 +94,12 @@
         <div class="plate-bar"><span>Composite-overwrapped cryogenic vessel · cutaway</span><span>Overwrap · liner · insulation</span></div>
       </div>
       <div class="readout" id="kryos-read"></div>
+      <p class="lede">The vessel is one element in a fluid system, and the system is what the validation work is against. What follows is the path a cryogen takes through it and the loop that holds it: the tank, the fill and drain coupling, the vent and relief paths, a regulated pressurant, the three states the controller reads, the valves it drives and the record it leaves. It is a representative architecture derived from the described function of the hardware, drawn at block level, not a captured design and not a schematic.</p>
+      <div class="plate space">
+        <canvas id="fluid-canvas" aria-label="Fluid and transfer path: vessel, fill and drain coupling, vent and relief paths, regulated pressurant, level pressure and temperature instruments, controller with valve drives, and telemetry out"></canvas>
+        <div class="plate-bar"><span>Fluid and transfer path</span><span>Representative architecture</span></div>
+      </div>
+      <div class="readout" id="fluid-read"></div>
     </div>
   </section>
 
@@ -181,7 +187,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=energy1"></script>
-<script src="./sections.js?v=energy1"></script>
+<script src="./app.js?v=fluid1"></script>
+<script src="./sections.js?v=fluid1"></script>
 </body>
 </html>
