@@ -515,3 +515,17 @@ footer {
   h2 a.title-link:hover::after, h2 a.title-link:focus-visible::after { background-color: var(--ink); }
   @media (prefers-reduced-motion: reduce) { h2 a.title-link::after { transition: none; } }
 }
+
+/* card surface: slightly aged exposed concrete, kept low so the quote stays the brightest thing on the card.
+   Source and licence for the texture are recorded in assets/CREDITS.md. */
+.stand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 12, 16, 0.42), rgba(8, 10, 14, 0.56)),
+    url("assets/concrete-card.jpg") center / cover no-repeat;
+  opacity: 0.26;
+  pointer-events: none;
+}
+.stand > * { position: relative; z-index: 1; }
