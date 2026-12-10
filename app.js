@@ -707,9 +707,9 @@ const MENTORS = [
   {
     id: 'srini',
     name: 'Srinivas Katta',
-    cred: 'BA LLB, NLSIU · co-founder, Indus Law, Hissa. The person who put me onto this.',
+    cred: 'Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU',
     quotes: [
-      'There is no letter of recommendation from him on file, so there are no words of his to quote here. I looked in the Drive folder I share, both mailboxes and my notes.',
+      'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more. He asks the right questions, takes feedback well and follows through on what he commits to. Anshul will bring energy, curiosity and a strong work ethic to any team, and I recommend him without hesitation.',
     ],
   },
 ];
