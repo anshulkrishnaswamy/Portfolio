@@ -7,6 +7,18 @@
 <meta name="description" content="Anshul Krishnaswamy: high-voltage battery work at Pravaig, a companion robot, a SLAM survey drone, and memristor research at RV University.">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="./main.css">
+<script>
+/* The app is built for a host page that hands it a small router object. On a
+   plain static host there is no host, so stand one in. Guarded: if the real one
+   is present it is left alone. */
+if (!window.instinctFile) {
+    window.instinctFile = {
+        initialRoute: '/',
+        route: function () {},
+        nodes: {}
+    };
+}
+</script>
 </head>
 <body>
 <div id="root"></div>
