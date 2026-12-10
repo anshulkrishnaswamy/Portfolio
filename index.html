@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=pack19">
+<link rel="stylesheet" href="./style.css?v=pack20">
 </head>
 <body>
 
@@ -124,8 +124,8 @@
       </div>
       <div class="readout" id="hestia-read"></div>
       <div class="plate">
-        <canvas id="path-canvas" aria-label="Speech-to-speech pipeline inside the device boundary: microphone, streaming speech recognition, language model with CPU offload and quantization, streaming synthesis, speaker, and the interval from end of speech to first audio marked as TTFA"></canvas>
-        <div class="plate-bar"><span>Speech to speech · device budget</span><span>CUDA graphs · quantization</span></div>
+        <canvas id="path-canvas" aria-label="Full-duplex timing diagram on one shared time axis: the client microphone stream in the upper lane and the model output stream in the lower lane, both speech-shaped, overlapping in time, with chunk boundaries marked, the interval from a client chunk to the first model audio marked as latency, and the model output decaying out and resuming where the client speaks over it"></canvas>
+        <div class="plate-bar"><span>Full duplex · streaming chunks</span><span>Illustrative timing</span></div>
       </div>
       <div class="readout" id="path-read"></div>
     </div>
@@ -197,7 +197,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=pack19"></script>
-<script src="./sections.js?v=pack19"></script>
+<script src="./app.js?v=pack20"></script>
+<script src="./sections.js?v=pack20"></script>
 </body>
 </html>

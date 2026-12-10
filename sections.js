@@ -789,31 +789,6 @@ const HESTIA = {
     b: 'All inference is computed on the device. That is the requirement the design is built around, not a preference: the speech of the people the machine sits with does not leave the room, which is what makes it deployable in a care setting.',
     arch: 'Trade-off: with no network to borrow, latency cannot be bought with more compute somewhere else. Every millisecond in the pipeline has to come out of the runtime.',
   },
-  asr: {
-    t: 'The ear',
-    b: 'Speech recognition runs streaming, emitting partial hypotheses while the person is still talking, so the language model can begin before the sentence is finished.',
-    arch: 'Constraint: partial hypotheses are wrong more often than final ones, so the rest of the pipeline has to be built to revise rather than to commit.',
-  },
-  lm: {
-    t: 'The language model',
-    b: 'Open-source models under a hundred billion parameters — Qwen 3, Kyutai, VoxCPM among them — run with quantized weights, CPU offloading and captured CUDA graphs, so the decode loop does not pay launch overhead on every token.',
-    arch: 'Trade-off: quantization buys memory and speed at the cost of accuracy, and the offload boundary is set by what the unified memory can hold at the latency the conversation allows.',
-  },
-  tts: {
-    t: 'The voice',
-    b: 'Synthesis streams: audio is emitted while the sentence is still being generated, at a rate above one second of speech per second of compute, so the voice never runs dry mid-sentence.',
-    arch: 'Constraint: streaming synthesis trades a little prosody for the delay it removes, which is the right trade for a machine that is meant to be talked over.',
-  },
-  ttfa: {
-    t: 'Time to first audio',
-    b: 'The interval between the end of the person\'s speech and the first frame of the machine\'s voice is the number that decides whether the exchange feels like conversation at all. It is the quantity the pipeline was optimised against.',
-    arch: 'Constraint: it is measured across the whole chain, so any one stage that waits for completion sets the floor for all of them.',
-  },
-  bridge: {
-    t: 'The seam',
-    b: 'Between the model and the hardware sit gRPC, HTTPS and OpenAPI services, MCP servers, and HTTP endpoints written in Go, moving audio and state across the device in real time.',
-    arch: 'Trade-off: a protocol boundary per hop keeps the services independent and adds a copy and a serialisation to every frame that crosses it.',
-  },
 };
 
 function hestiaChain(ctx, W, H, s) {
@@ -928,127 +903,217 @@ function drawHestiaM(ctx, W, H) {
   });
 }
 
-/* ---- the pipeline plate ---- */
+/* ---- the full-duplex timing plate ---- */
 
-function pipeBlocks(W, H, mob) {
-  const names = ['MIC', 'ASR', 'LM', 'TTS', 'SPEAKER'];
-  if (mob) {
-    const y0 = 74, gap = 78, bw = W * 0.5, bh = 50;
-    return names.map((n, i) => ({ n, x: W * 0.14, y: y0 + i * gap, w: bw, h: bh }));
+const DUPLEX = {
+  client: {
+    t: 'The client lane',
+    b: 'The microphone stream leaves the client in chunks, and a chunk is sent before the utterance that contains it has finished. Nothing waits for a sentence boundary, so the model is not handed a finished question, it is handed the part of the question that has arrived.',
+    arch: 'Trade-off: shorter chunks cut the delay and cost more per second of audio, because every chunk carries its own framing and its own forward pass.',
+  },
+  model: {
+    t: 'The model lane',
+    b: 'The model speaks in chunks of its own, overlapping the client in time rather than following it. Audio is emitted while the microphone is still open, which is what makes the two lanes coexist instead of taking turns.',
+    arch: 'Constraint: an open microphone during playback puts the model\'s own voice in the client\'s stream, so the design has to separate what it said from what it heard.',
+  },
+  overlap: {
+    t: 'The overlap',
+    b: 'Full duplex is this stretch of the axis: both envelopes non-zero at the same instant. A turn-based pipeline cannot draw it, because its two lanes are disjoint by construction and the axis would have nothing to overlap.',
+    arch: 'Trade-off: overlap removes the round trip a turn-based exchange pays at every turn, and it puts two streams in flight at once, which is a harder scheduling problem than alternating.',
+  },
+  latency: {
+    t: 'The gap',
+    b: 'The interval between a client chunk going in and the model\'s first audio coming out is the latency the exchange feels. It is not the length of the utterance: it is one chunk, one forward pass, and whatever the output path adds before the first frame is playable.',
+    arch: 'Constraint: the gap is set by the slowest stage on that path, so a faster model behind a slower first-chunk path is still the slower conversation.',
+  },
+  chunk: {
+    t: 'Chunk boundaries',
+    b: 'The axis is divided at the rate the streams are cut, not at sentence boundaries. Each mark is one frame handed across, in both directions, and the count on the axis is what the runtime has to keep up with.',
+    arch: 'Constraint: chunking trades latency for context, since a chunk carries less of the utterance than the whole of it and the model works with what has arrived.',
+  },
+  bargein: {
+    t: 'Barge-in',
+    b: 'When the client starts speaking over the model, the model\'s output decays out mid-utterance instead of finishing it. Speech that is being talked over is worth less than the speech interrupting it.',
+    arch: 'Trade-off: cutting the model off keeps the exchange responsive and throws away output that had already been computed.',
+  },
+  resume: {
+    t: 'The resume',
+    b: 'The model comes back once it has the new speech, on the same clock and in the same lane. The interruption costs the response that was cut, not the exchange.',
+    arch: 'Constraint: the resume begins a new response, so the conversation state has to survive the cut without the audio that was never finished.',
+  },
+};
+
+const DUPLEX_CLIENT = [
+  [0.030, 0.098, 0.92], [0.108, 0.170, 0.55], [0.178, 0.246, 0.85],
+  [0.256, 0.300, 0.42], [0.306, 0.336, 0.70],
+  [0.578, 0.640, 0.95], [0.650, 0.706, 0.60], [0.712, 0.760, 0.80],
+  [0.768, 0.812, 0.45], [0.820, 0.858, 0.66],
+];
+const DUPLEX_MODEL = [
+  [0.460, 0.520, 0.88], [0.530, 0.578, 0.62], [0.578, 0.664, 0.52],
+  [0.782, 0.840, 0.78], [0.848, 0.898, 0.58], [0.906, 0.948, 0.70],
+];
+const DUPLEX_AT = { chunkIn: 0.336, firstAudio: 0.460, barge: 0.578, cut: 0.664, resume: 0.782 };
+
+function syllable(u, a, b, peak) {
+  const t = (u - a) / (b - a);
+  if (t <= 0 || t >= 1) return 0;
+  return peak * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 1.15);
+}
+
+function envelopeOf(segs, u) {
+  let m = 0;
+  for (let i = 0; i < segs.length; i++) {
+    const v = syllable(u, segs[i][0], segs[i][1], segs[i][2]);
+    if (v > m) m = v;
   }
-  const bw = W * 0.135, bh = 62, gap = (W * 0.72 - bw * 5) / 4, y = H * 0.30;
-  return names.map((n, i) => ({ n, x: W * 0.14 + i * (bw + gap), y, w: bw, h: bh }));
+  return m;
 }
 
-function drawPath(ctx, W, H) {
+function duplexModelEnv(u) {
+  let m = envelopeOf(DUPLEX_MODEL, u);
+  if (u >= DUPLEX_AT.barge && u < DUPLEX_AT.cut) {
+    const k = Math.max(0, 1 - (u - DUPLEX_AT.barge) / (DUPLEX_AT.cut - DUPLEX_AT.barge));
+    m *= Math.pow(k, 1.7);
+  }
+  return m;
+}
+
+function duplexLane(ctx, x0, x1, cy, amp, env, alpha) {
+  ctx.strokeStyle = hair(0.13); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x1, cy); ctx.stroke();
+  const N = 520;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, x = x0 + (x1 - x0) * u, y = cy - env(u) * amp;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  for (let i = N; i >= 0; i--) {
+    const u = i / N, x = x0 + (x1 - x0) * u, y = cy + env(u) * amp;
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(150,172,205,0.07)'; ctx.fill();
+  ctx.strokeStyle = hair(alpha); ctx.lineWidth = 1; ctx.stroke();
+  ctx.strokeStyle = hair(alpha * 0.85); ctx.lineWidth = 1;
+  for (let x = x0; x <= x1; x += 2.3) {
+    const u = (x - x0) / (x1 - x0);
+    const e = env(u);
+    if (e < 0.02) continue;
+    const h = e * amp * (0.52 + 0.48 * Math.abs(Math.sin(u * 511.3) * Math.cos(u * 173.1)));
+    ctx.beginPath(); ctx.moveTo(x, cy - h); ctx.lineTo(x, cy + h); ctx.stroke();
+  }
+}
+
+function duplexBody(ctx, W, H, mob) {
   const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
   const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
     ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
     ctx.fillText(txt, x, y);
   };
   ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
-  const B = pipeBlocks(W, H, false);
 
-  B.forEach((b, i) => {
-    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
-    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
-    ctx.fill();
-    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'center';
-    ctx.fillText(b.n, b.x + b.w / 2, b.y + b.h / 2 + 4);
-    if (i < B.length - 1) {
-      const x0 = b.x + b.w, x1 = B[i + 1].x, my = b.y + b.h / 2;
-      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x0 + 4, my); ctx.lineTo(x1 - 8, my); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x1 - 8, my); ctx.lineTo(x1 - 15, my - 4); ctx.lineTo(x1 - 15, my + 4);
-      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
-    }
+  const L = mob
+    ? { x0: 62, x1: W - 44, cyC: 118, cyM: 238, amp: 33, axis: 318, note: 366, lp: 8.5, cp: 8 }
+    : { x0: 172, x1: W - 64, cyC: 112, cyM: 256, amp: 44, axis: 338, note: 392, lp: 10, cp: 9 };
+  const tx = (u) => L.x0 + (L.x1 - L.x0) * u;
+
+  // lane labels, set in the left margin
+  label('CLIENT', L.x0 - 12, L.cyC - (mob ? 0 : 2), 0.82, 'right', mob ? 9 : 10);
+  label(mob ? 'MIC' : 'MICROPHONE · CHUNKS', L.x0 - 12, L.cyC + (mob ? 13 : 13), 0.40, 'right', mob ? 7.5 : 8.5);
+  label('MODEL', L.x0 - 12, L.cyM - (mob ? 0 : 2), 0.82, 'right', mob ? 9 : 10);
+  label(mob ? 'OUT' : 'OUTPUT · CHUNKS', L.x0 - 12, L.cyM + 13, 0.40, 'right', mob ? 7.5 : 8.5);
+
+  // chunk boundaries: the axis the streams are cut on
+  const top = L.cyC - L.amp - 14, bot = L.cyM + L.amp + 14;
+  for (let u = 0; u <= 1.0001; u += 0.055) {
+    const x = tx(u);
+    ctx.strokeStyle = hair(0.07); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke();
+    ctx.strokeStyle = hair(0.26);
+    ctx.beginPath(); ctx.moveTo(x, L.axis - 4); ctx.lineTo(x, L.axis + 4); ctx.stroke();
+  }
+
+  // the overlap: both envelopes live at once
+  const oxa = tx(DUPLEX_AT.barge), oxb = tx(DUPLEX_AT.cut);
+  ctx.fillStyle = 'rgba(233,236,242,0.030)';
+  ctx.fillRect(oxa, top, oxb - oxa, bot - top);
+  ctx.strokeStyle = hair(0.05); ctx.lineWidth = 1;
+  for (let x = oxa; x < oxb; x += 6) {
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke();
+  }
+  ctx.strokeStyle = hair(0.16);
+  [oxa, oxb].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot); ctx.stroke(); });
+  label(mob ? 'OVERLAP' : 'OVERLAP · BOTH STREAMS LIVE', (oxa + oxb) / 2, top - 9, 0.60, 'center', mob ? 8 : 9);
+
+  // the two lanes
+  duplexLane(ctx, L.x0, L.x1, L.cyC, L.amp, (u) => envelopeOf(DUPLEX_CLIENT, u), 0.52);
+  duplexLane(ctx, L.x0, L.x1, L.cyM, L.amp, duplexModelEnv, 0.62);
+
+  // the gap: a client chunk in, the model's first audio out
+  const gxa = tx(DUPLEX_AT.chunkIn), gxb = tx(DUPLEX_AT.firstAudio);
+  const gy = (L.cyC + L.amp + (L.cyM - L.amp)) / 2;
+  ctx.setLineDash([3, 4]); ctx.strokeStyle = hair(0.20); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(gxa, L.cyC + L.amp + 2); ctx.lineTo(gxa, gy - 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gxb, gy + 9); ctx.lineTo(gxb, L.cyM - L.amp - 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = hair(0.52); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(gxa, gy); ctx.lineTo(gxb, gy); ctx.stroke();
+  [[gxa, 1], [gxb, -1]].forEach(([x, dir]) => {
+    ctx.beginPath(); ctx.moveTo(x, gy - 7); ctx.lineTo(x, gy + 7); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, gy); ctx.lineTo(x + 6 * dir, gy - 3.4); ctx.lineTo(x + 6 * dir, gy + 3.4);
+    ctx.closePath(); ctx.fillStyle = hair(0.52); ctx.fill();
   });
+  label('LATENCY', (gxa + gxb) / 2, gy - 11, 0.72, 'center', mob ? 8 : 9.5);
+  if (!mob) label('CHUNK IN', gxa, gy + 20, 0.40, 'center', 8);
 
-  // TTFA track under the chain
-  const ty = H * 0.70;
-  const x0 = B[0].x + B[0].w / 2, x1 = B[4].x + B[4].w / 2;
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(x0, ty); ctx.lineTo(x1, ty); ctx.stroke();
-  [x0, x1].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, ty - 7); ctx.lineTo(x, ty + 7); ctx.stroke(); });
-  label('END OF SPEECH', x0, ty + 26, 0.55, 'center', 9);
-  label('FIRST AUDIO', x1, ty + 26, 0.55, 'center', 9);
-  label('TTFA', x0 + (x1 - x0) * 0.27, ty - 12, 0.72, 'center', 10);
-
-  // the seam under the language model: the ESP32 and the service protocols
-  const b = B[2];
-  const bx0 = b.x + b.w / 2;
-  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
-  ctx.beginPath(); ctx.moveTo(bx0, b.y + b.h + 2); ctx.lineTo(bx0, ty + 22); ctx.stroke();
+  // barge-in: the model is cut mid-utterance
+  const bx = tx(DUPLEX_AT.barge);
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx, bot); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = hair(0.62); ctx.font = mono(9); ctx.textAlign = 'center';
-  ctx.fillText('ESP32 · BLE / WI-FI', bx0, ty + 36);
-  ctx.fillStyle = hair(0.42); ctx.font = mono(9);
-  ctx.fillText('gRPC · HTTPS · OPENAPI · MCP', bx0, ty + 52);
-  const eb = { x: bx0, y: ty + 44 };
+  const by = L.cyM - L.amp - 16;
+  const cutX = tx(0.60);
+  const cutY = L.cyM - duplexModelEnv(0.60) * L.amp - 5;
+  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cutX, by + 4); ctx.lineTo(cutX, cutY); ctx.stroke();
+  label(mob ? 'BARGE-IN' : 'BARGE-IN · OUTPUT DECAYS MID-UTTERANCE', bx + (mob ? 4 : 6), by, 0.62, 'left', mob ? 8 : 9);
 
-  // boundary
-  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
-  ctx.strokeRect(W * 0.07, H * 0.10, W * 0.86, H * 0.80);
-  ctx.setLineDash([]);
-  label('DEVICE BOUNDARY · NO EGRESS', W * 0.07 + 10, H * 0.10 - 10, 0.45, 'left', 9);
+  // resume
+  const rx = tx(DUPLEX_AT.resume);
+  ctx.strokeStyle = hair(0.28); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(rx, L.cyM + L.amp + 4); ctx.lineTo(rx, L.cyM + L.amp + 13); ctx.stroke();
+  label('RESUME', rx + (mob ? 3 : 5), L.cyM + L.amp + (mob ? 24 : 26), 0.55, 'left', mob ? 8 : 9);
+
+  // time axis
+  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(L.x0, L.axis); ctx.lineTo(L.x1 + 14, L.axis); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L.x1 + 14, L.axis); ctx.lineTo(L.x1 + 8, L.axis - 3.4); ctx.lineTo(L.x1 + 8, L.axis + 3.4);
+  ctx.closePath(); ctx.fillStyle = hair(0.34); ctx.fill();
+  label('TIME', L.x1 + 18, L.axis + 4, 0.42, 'left', mob ? 8 : 8.5);
+  if (!mob) {
+    const ckx = tx(0.86);
+    ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ckx, L.axis + 5); ctx.lineTo(ckx, L.axis + 13); ctx.stroke();
+    label('CHUNK BOUNDARY', ckx, L.axis + 24, 0.40, 'center', 8.5);
+  }
+
+  label('ILLUSTRATIVE TIMING · NOT MEASURED FROM A RUNNING SYSTEM', mob ? 12 : 24, L.note, 0.44, 'left', mob ? 7.5 : 9);
 
   return [
-    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
-    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
-    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
-    { id: 'ttfa', x: (x0 + x1) / 2, y: ty },
-    { id: 'bridge', x: eb.x, y: eb.y },
-    { id: 'boundary', x: W * 0.07 + W * 0.86, y: H * 0.10 + H * 0.80 },
+    { id: 'client', x: tx(0.16), y: L.cyC },
+    { id: 'model', x: tx(0.50), y: L.cyM },
+    { id: 'overlap', x: (oxa + oxb) / 2, y: (L.cyC + L.cyM) / 2 },
+    { id: 'latency', x: (gxa + gxb) / 2, y: gy },
+    { id: 'chunk', x: tx(0.132), y: L.axis },
+    { id: 'bargein', x: tx(0.60), y: L.cyM - 8 },
+    { id: 'resume', x: tx(0.80), y: L.cyM },
   ];
 }
 
-function drawPathM(ctx, W, H) {
-  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
-  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
-    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
-    ctx.fillText(txt, x, y);
-  };
-  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
-  const B = pipeBlocks(W, H, true);
-  B.forEach((b, i) => {
-    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
-    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
-    ctx.fill();
-    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'left';
-    ctx.fillText(b.n, b.x + 14, b.y + b.h / 2 + 4);
-    if (i < B.length - 1) {
-      const cx = b.x + b.w / 2;
-      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 3); ctx.lineTo(cx, b.y + b.h + 20); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 22); ctx.lineTo(cx - 4, b.y + b.h + 15); ctx.lineTo(cx + 4, b.y + b.h + 15);
-      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
-    }
-  });
-  // TTFA beside the stack
-  const ty = B[0].y + 6, tb = B[4].y + B[4].h - 6;
-  const tx = W * 0.80;
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, tb); ctx.stroke();
-  [ty, tb].forEach((y) => { ctx.beginPath(); ctx.moveTo(tx - 6, y); ctx.lineTo(tx + 6, y); ctx.stroke(); });
-  ctx.save(); ctx.translate(tx + 22, (ty + tb) / 2); ctx.rotate(-Math.PI / 2);
-  label('TTFA', 0, 0, 0.7, 'center', 10); ctx.restore();
-
-  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
-  ctx.strokeRect(W * 0.06, 22, W * 0.88, H - 52);
-  ctx.setLineDash([]);
-  label('NO EGRESS', W * 0.06 + 10, 16, 0.45, 'left', 9);
-
-  return [
-    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
-    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
-    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
-    { id: 'ttfa', x: tx, y: (ty + tb) / 2 },
-    { id: 'bridge', x: B[2].x + B[2].w - 14, y: B[2].y + B[2].h / 2 },
-    { id: 'boundary', x: W * 0.06 + W * 0.88, y: H - 30 },
-  ];
-}
+function drawDuplex(ctx, W, H) { return duplexBody(ctx, W, H, false); }
+function drawDuplexM(ctx, W, H) { return duplexBody(ctx, W, H, true); }
 
 const hestiaEl = document.getElementById('hestia-canvas');
 const hestiaRead = document.getElementById('hestia-read');
@@ -1074,10 +1139,10 @@ if (pathEl && pathRead) {
   plate(
     pathEl,
     {
-      desk: { W: 1200, H: 420, draw: (c, w, h) => { pathAnchors = drawPath(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
-      mob: { W: 400, H: 520, draw: (c, w, h) => { pathAnchors = drawPathM(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+      desk: { W: 1200, H: 420, draw: (c, w, h) => { pathAnchors = drawDuplex(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 20, y: a.y - 20, w: 40, h: 40 })) },
+      mob: { W: 400, H: 400, draw: (c, w, h) => { pathAnchors = drawDuplexM(c, w, h); }, regions: () => pathAnchors.map((a) => ({ id: a.id, x: a.x - 20, y: a.y - 20, w: 40, h: 40 })) },
     },
-    (id) => pathOut.show(HESTIA[id]),
+    (id) => pathOut.show(DUPLEX[id]),
   );
   pathOut.idle();
 }

@@ -86,6 +86,9 @@ body { overflow-x: hidden; }
   width: 268px;
   padding: 10px 0;
   border: 1px solid var(--hair);
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(6, 8, 13, 0.94);
   backdrop-filter: blur(10px);
   transform-origin: top right;
