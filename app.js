@@ -974,19 +974,21 @@ menu.querySelectorAll('a').forEach((a) =>
 
 /* ---------------------------------------------------------- star strip */
 (function stars() {
-  const el = document.getElementById('stars');
-  if (!el) return;
-  const RATIO = 9000 / 1000; // the strip's own proportions
-  let range = 0;
+  const inner = document.getElementById('stars-inner');
+  if (!inner) return;
+  const RATIO = 3304 / 760;      // the strip tile's own proportions
+  let tile = 0, last = -1;
   function measure() {
-    const rendered = innerWidth * RATIO;
-    range = Math.max(0, rendered - innerHeight);
+    tile = inner.clientWidth * RATIO;
+    last = -1;
     move();
   }
   function move() {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-    el.style.backgroundPositionY = (-p * range).toFixed(0) + 'px';
+    if (!tile) return;
+    const y = scrollY % tile;     // the strip pastes over itself as the page scrolls
+    if (y === last) return;
+    last = y;
+    inner.style.transform = 'translate3d(0,' + (-y).toFixed(1) + 'px,0)';
   }
   addEventListener('scroll', move, { passive: true });
   addEventListener('resize', measure);

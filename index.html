@@ -22,18 +22,13 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=stars3">
+<link rel="stylesheet" href="./style.css?v=hero1">
 </head>
 <body>
 
-<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="stars" id="stars" aria-hidden="true"><div class="stars-inner" id="stars-inner"></div></div>
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
-
-<div class="pin">
-  <span class="pin-name">Anshul Krishnaswamy</span>
-  <span class="pin-degree">B.Tech (Hons), Computer Science and Cyber Security · RV University</span>
-</div>
 
 <button class="menu-btn" id="menu-btn" type="button" aria-controls="menu"><i></i>Sections</button>
 <nav class="menu" id="menu" hidden>
@@ -46,7 +41,8 @@
 
   <section class="hero" id="top">
     <div class="wrap">
-      <h1>Engineering,<br>drawn at the<br>level it was done.</h1>
+      <h1 class="hero-name">Anshul<br>Krishnaswamy</h1>
+      <p class="hero-degree">B.Tech (Hons), Computer Science and Cyber Security · RV University</p>
       <div class="sub">
         <span>Battery validation at Pravaig</span>
         <span>Memristor in-memory compute</span>
@@ -86,11 +82,10 @@
   <section id="mentors">
     <div class="wrap">
       <p class="eyebrow">03 · The people who checked it</p>
-      <h2>Three who read the work and said what was wrong with it</h2>
-      <p class="lede">Faceless by design: stone stand-ins carrying the credentials of the people who read the work and their own words about it. The quotes cycle; the full letters open on click.</p>
+      <p class="lede">The credentials of the people who read the work, and their own words about it. The quotes cycle; the full letters open on click.</p>
       <div class="stands">
         <div class="stand">
-          <canvas aria-label="Hologram stand for Srikar Srinath"></canvas>
+          <div class="stand-mark"></div>
           <div class="stand-meta">
             <h3>Srikar Srinath</h3>
             <p class="cred">Research guide · Staff Applied Research Scientist in AI, Xero Inc. BS Electrical Engineering, MIT; MS, PhD Astronomy.</p>
@@ -99,7 +94,7 @@
           </div>
         </div>
         <div class="stand">
-          <canvas aria-label="Hologram stand for Arjun Bose"></canvas>
+          <div class="stand-mark"></div>
           <div class="stand-meta">
             <h3>Arjun Bose</h3>
             <p class="cred">Manager, battery lab · Lead Battery Testing &amp; Validation Engineer, Pravaig Energy. B.Tech Mechanical, EGMP IIM Bangalore.</p>
@@ -108,7 +103,7 @@
           </div>
         </div>
         <div class="stand">
-          <canvas aria-label="Hologram stand for Srinivas Katta"></canvas>
+          <div class="stand-mark"></div>
           <div class="stand-meta">
             <h3>Srinivas Katta</h3>
             <p class="cred">BA LLB, NLSIU · co-founder, Indus Law, Hissa. The person who put me onto this.</p>
@@ -138,6 +133,6 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=stars3"></script>
+<script src="./app.js?v=hero1"></script>
 </body>
 </html>
