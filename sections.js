@@ -959,23 +959,23 @@ function hestiaChain(ctx, W, H, s) {
   ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(bx - bw / 2 + 14, by - bh + bh * 0.56); ctx.lineTo(bx + bw / 2 - 14, by - bh + bh * 0.56); ctx.stroke();
 
-  // base turret
-  ctx.beginPath(); ctx.ellipse(bx, by - bh - 6, baseR, baseR * 0.28, 0, 0, 7);
+  // base turret, seated on the bay
+  const turretY = by - bh - baseR * 0.28;
+  ctx.beginPath(); ctx.ellipse(bx, turretY, baseR, baseR * 0.28, 0, 0, 7);
   ctx.fillStyle = 'rgba(150,172,205,0.13)'; ctx.fill();
   ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.3; ctx.stroke();
 
-  // axis 1: rotation about the vertical
-  const a1x = bx, a1y0 = by - bh - 6, a1y1 = elbow[1];
-  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
-  ctx.beginPath(); ctx.moveTo(a1x, a1y0); ctx.lineTo(a1x, a1y1 - 40); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath(); ctx.ellipse(a1x, a1y0 + 6, baseR * 0.9, baseR * 0.26, 0, 0.25, Math.PI - 0.25); ctx.strokeStyle = hair(0.5); ctx.stroke();
+  // axis 1: a swept arc at the turret, the same convention as the other two joints
+  ctx.strokeStyle = hair(0.42); ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(bx, turretY + 3, baseR * 0.78, baseR * 0.20, 0, 0.30, Math.PI - 0.30);
+  ctx.stroke();
 
   // link 1
   ctx.strokeStyle = hair(0.55); ctx.lineWidth = 9; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(bx, a1y0); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx, turretY); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
   ctx.strokeStyle = hair(0.14); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(bx, a1y0); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx, turretY); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
 
   // link 2
   ctx.strokeStyle = hair(0.55); ctx.lineWidth = 7; ctx.lineCap = 'round';
@@ -1021,7 +1021,7 @@ function hestiaChain(ctx, W, H, s) {
   label('DEVICE BOUNDARY · NO EGRESS', bxx + 10, byy - 10, 0.45, 'left', 9);
 
   return [
-    { id: 'axes', x: a1x, y: a1y0 },
+    { id: 'axes', x: bx, y: turretY },
     { id: 'bay', x: bx, y: by - bh / 2 },
     { id: 'boundary', x: bxx + bww, y: byy + bhh },
   ];
@@ -1084,7 +1084,7 @@ function drawPath(ctx, W, H) {
 
   // TTFA track under the chain
   const ty = H * 0.70;
-  const x0 = B[1].x, x1 = B[3].x + B[3].w;
+  const x0 = B[0].x + B[0].w / 2, x1 = B[4].x + B[4].w / 2;
   ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x0, ty); ctx.lineTo(x1, ty); ctx.stroke();
   [x0, x1].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, ty - 7); ctx.lineTo(x, ty + 7); ctx.stroke(); });
@@ -1144,7 +1144,7 @@ function drawPathM(ctx, W, H) {
     }
   });
   // TTFA beside the stack
-  const ty = B[1].y + 6, tb = B[3].y + B[3].h - 6;
+  const ty = B[0].y + 6, tb = B[4].y + B[4].h - 6;
   const tx = W * 0.80;
   ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, tb); ctx.stroke();
@@ -1197,4 +1197,230 @@ if (pathEl && pathRead) {
     (id) => pathOut.show(HESTIA[id]),
   );
   pathOut.idle();
+}
+
+/* ================= SKOPOS — the survey aircraft, spun in place ================= */
+
+const SKOPOS = {
+  airframe: {
+    t: 'The aircraft',
+    b: 'One vehicle, one camera, no ranging sensor. The simulation carries it as a point mass with attitude dynamics and a cascade controller, so the airframe in this drawing is a representation of the survey platform, not modelled geometry from the repository.',
+    arch: 'Constraint: with no ranging sensor aboard, every metre of the reconstruction has to come out of the imagery and the pose estimate, which is what makes the pose estimate the thing the whole pipeline depends on.',
+  },
+  camera: {
+    t: 'The camera',
+    b: 'A camera model with field of view, resolution, ground sample distance against altitude and tilt, ground footprint and frame overlap. On the low nadir pass the ground resolves at 6.8 mm per pixel; on the 40 m pass it is 11.4 mm.',
+    arch: 'Constraint: resolution is bought with altitude and paid for in coverage. The high pass is cheaper to fly and resolves less, and the mission carries both because the mesh needs the wide frame and the fine one.',
+  },
+  mission: {
+    t: 'The five passes',
+    b: 'Two nadir passes at 25 m and 40 m, and three oblique passes at 35 degrees from three headings. Frame overlap runs 0.70 to 0.75, and each pass contributes between 26 and 42 frames.',
+    arch: 'Trade-off: the obliques give the columns their vertical faces, which the nadir frames cannot see, and they are the passes whose geometry is worst conditioned for the pose estimator.',
+  },
+  mesh: {
+    t: 'The mesh',
+    b: 'The export is a column mesh with vertical faces rather than a lattice of cubes: 168,272 vertices and 42,068 faces, 14,417 of them vertical, written in 0.4 s as a 4.83 MB file.',
+    arch: 'Constraint: vertical faces are what make the file an architectural deliverable, and they exist only where the oblique passes saw the wall.',
+  },
+  pose: {
+    t: 'Where the pose fails',
+    b: 'The fusion stack is a Kalman filter over a 20 Hz inertial stream, GNSS at 1 Hz with 1.5 m accuracy, a barometer, and visual odometry from Harris corners matched by NCC ratio test and solved by eight-point RANSAC on Sampson distance.',
+    arch: 'Measured, and negative: adding the visual odometry makes the estimate worse, 15.01 m mean and 48.66 m max against 1.31 m and 3.20 m without it on seed 0, because a nadir view of near-planar ground is degenerate for the eight-point algorithm, the translation sign needs the GNSS to disambiguate it, and the scale comes from the estimate it was meant to correct. The mission does not complete.',
+  },
+};
+
+function skoposScene() {
+  const F = [];
+  const push = (pts, col, alpha) => F.push({ p: pts, c: col, a: alpha === undefined ? 1 : alpha });
+
+  function box(cx, cy, cz, sx, sy, sz, col, alpha) {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2;
+    const y0 = cy - sy / 2, y1 = cy + sy / 2;
+    const z0 = cz - sz / 2, z1 = cz + sz / 2;
+    push([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], col, alpha);
+    push([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], col, alpha);
+    push([[x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0]], col, alpha);
+    push([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], col, alpha);
+    push([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], col, alpha);
+    push([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], col, alpha);
+  }
+
+  function beam(p1, p2, w, t, col, alpha) {
+    const dx = p2[0] - p1[0], dz = p2[2] - p1[2];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
+    const a = [p1[0] + nx, p1[1], p1[2] + nz];
+    const b = [p2[0] + nx, p2[1], p2[2] + nz];
+    const c = [p2[0] - nx, p2[1], p2[2] - nz];
+    const d = [p1[0] - nx, p1[1], p1[2] - nz];
+    const up = (q, h) => [q[0], q[1] + h, q[2]];
+    push([up(a, t / 2), up(b, t / 2), up(c, t / 2), up(d, t / 2)], col, alpha);
+    push([up(a, -t / 2), up(b, -t / 2), up(c, -t / 2), up(d, -t / 2)], col, alpha);
+    push([up(a, t / 2), up(b, t / 2), up(b, -t / 2), up(a, -t / 2)], col, alpha);
+    push([up(d, t / 2), up(c, t / 2), up(c, -t / 2), up(d, -t / 2)], col, alpha);
+  }
+
+  function prism(cx, cy, cz, r, h, n, col, alpha, tilt) {
+    const ring = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      ring.push([cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r]);
+    }
+    for (let i = 0; i < n; i++) {
+      const p1 = ring[i], p2 = ring[(i + 1) % n];
+      push([p1, p2, [p2[0], p2[1] + h, p2[2]], [p1[0], p1[1] + h, p1[2]]], col, alpha);
+    }
+    push(ring.map((q) => [q[0], q[1] + h, q[2]]), col, alpha);
+  }
+
+  const hull = [0.19, 0.21, 0.25];
+  const arm = [0.15, 0.16, 0.19];
+  const dark = [0.10, 0.11, 0.13];
+  const lens = [0.42, 0.55, 0.66];
+
+  // fuselage
+  box(0, 0, 0, 0.30, 0.115, 0.235, hull);
+  box(0, 0.075, 0.015, 0.20, 0.05, 0.15, [0.16, 0.17, 0.20]);
+  // arms, X frame
+  const ends = [[0.40, 0, 0.40], [-0.40, 0, 0.40], [0.40, 0, -0.40], [-0.40, 0, -0.40]];
+  ends.forEach((e) => beam([0, 0.005, 0], e, 0.045, 0.036, arm));
+  ends.forEach((e) => {
+    prism(e[0], 0.02, e[2], 0.042, 0.085, 10, dark);
+    prism(e[0], 0.105, e[2], 0.155, 0.006, 18, [0.72, 0.78, 0.86], 0.24);
+    prism(e[0], 0.105, e[2], 0.018, 0.02, 8, [0.5, 0.55, 0.62], 0.7);
+  });
+  // camera pod under the hull
+  box(0, -0.10, 0.01, 0.115, 0.075, 0.115, [0.17, 0.18, 0.22]);
+  prism(0, -0.165, 0.045, 0.032, 0.02, 12, lens, 0.95);
+  // skids
+  [[-0.14, 0.26], [0.14, 0.26]].forEach(([x, zl]) => {
+    beam([x, -0.19, -zl / 2], [x, -0.19, zl / 2], 0.022, 0.022, [0.13, 0.14, 0.17]);
+    beam([x, -0.13, -0.06], [x, -0.19, -0.11], 0.018, 0.018, [0.13, 0.14, 0.17]);
+    beam([x, -0.13, 0.06], [x, -0.19, 0.11], 0.018, 0.018, [0.13, 0.14, 0.17]);
+  });
+  return F;
+}
+
+function spinSkopos(canvas, out) {
+  const ctx = canvas.getContext('2d');
+  const MONO = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const FACES = skoposScene();
+  let W = 1200, H = 660, yaw = 0.62, pitch = -0.30, auto = true, drag = null, last = 0;
+  const L = (() => { const v = [-0.45, 0.82, 0.36], m = Math.hypot(...v); return v.map((x) => x / m); })();
+
+  function size() {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.round(r.width), h = Math.round(r.height);
+    if (!w || !h) return false;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    W = canvas.width; H = canvas.height;
+    return true;
+  }
+
+  const rot = (p) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = p[0] * cy - p[2] * sy;
+    const z1 = p[0] * sy + p[2] * cy;
+    const y2 = p[1] * cp - z1 * sp;
+    const z2 = p[1] * sp + z1 * cp;
+    return [x1, y2, z2];
+  };
+
+  function frame(now) {
+    if (!size()) { requestAnimationFrame(frame); return; }
+    const dt = last ? Math.min(48, now - last) : 16;
+    last = now;
+    if (auto && !drag) yaw += dt * 0.00016;
+
+    ctx.clearRect(0, 0, W, H);
+    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.86);
+    const D = 3.4;
+    const cx = W / 2, cy = H * 0.40;
+    const proj = (p) => {
+      const q = rot(p);
+      const f = D / (D + q[2]);
+      return [cx + q[0] * f * S, cy - q[1] * f * S, q[2]];
+    };
+
+    // ground: five survey passes and the nadir footprint
+    const gy = -0.66;
+    const line = (a, b, alpha, w) => {
+      const A = proj([a[0], gy, a[2]]), B = proj([b[0], gy, b[2]]);
+      ctx.strokeStyle = `rgba(150,182,222,${alpha})`; ctx.lineWidth = w || 1;
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+    };
+    for (let i = -3; i <= 3; i++) line([i * 0.7, 0, -2.2], [i * 0.7, 0, 2.2], 0.05);
+    for (let i = -3; i <= 3; i++) line([-2.1, 0, i * 0.7], [2.1, 0, i * 0.7], 0.05);
+    [-1.0, -0.5, 0, 0.5, 1.0].forEach((z, i) => {
+      line([-1.9, 0, z], [1.9, 0, z], i < 2 ? 0.34 : 0.22, 1.2);
+    });
+    // nadir footprint directly under the aircraft
+    const fp = [[-0.42, gy, -0.32], [0.42, gy, -0.32], [0.42, gy, 0.32], [-0.42, gy, 0.32]];
+    ctx.beginPath();
+    fp.forEach((p, i) => { const q = proj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(150,190,240,0.28)'; ctx.lineWidth = 1; ctx.stroke();
+
+    // aircraft: painter-sorted, lambert shaded
+    const list = FACES.map((f) => {
+      const pr = f.p.map(proj);
+      const z = pr.reduce((s, q) => s + q[2], 0) / pr.length;
+      const u = [f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1], f.p[1][2] - f.p[0][2]];
+      const v = [f.p[2][0] - f.p[0][0], f.p[2][1] - f.p[0][1], f.p[2][2] - f.p[0][2]];
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const m = Math.hypot(...n) || 1; n = n.map((x) => x / m);
+      const d = Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+      return { pr, z, k: 0.34 + 0.66 * d, c: f.c, a: f.a };
+    }).sort((a, b) => b.z - a.z);
+
+    list.forEach((f) => {
+      const [r, g, b] = f.c;
+      ctx.beginPath();
+      f.pr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${Math.round(r * f.k * 255)},${Math.round(g * f.k * 255)},${Math.round(b * f.k * 255)},${f.a})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(190,205,225,${0.05 * f.a})`;
+      ctx.lineWidth = 0.7; ctx.stroke();
+    });
+
+    // annotation
+    const cam = proj([0, -0.19, 0.06]);
+    const tip = proj([0.40, 0.02, 0.40]);
+    const gl = proj([0.9, gy, 1.1]);
+    ctx.font = MONO(10); ctx.fillStyle = 'rgba(233,236,242,0.62)';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(233,236,242,0.26)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cam[0] + 6, cam[1] + 4); ctx.lineTo(cam[0] + 64, cam[1] + 34); ctx.stroke();
+    ctx.fillText('CAMERA', cam[0] + 70, cam[1] + 38);
+    ctx.beginPath(); ctx.moveTo(tip[0] + 10, tip[1] - 6); ctx.lineTo(tip[0] + 60, tip[1] - 30); ctx.stroke();
+    ctx.fillText('AIRFRAME · REPRESENTATIVE', tip[0] + 66, tip[1] - 32);
+    ctx.fillStyle = 'rgba(233,236,242,0.45)';
+    const lx = 26, ly = H - 26;
+    ctx.fillText('FIVE PASSES · 2 NADIR · 3 OBLIQUE 35°', lx, ly);
+    ctx.strokeStyle = 'rgba(233,236,242,0.22)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(lx + 214, ly - 4); ctx.lineTo(gl[0], gl[1]); ctx.stroke();
+
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; auto = false; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    yaw += (e.clientX - drag.x) * 0.008;
+    pitch = Math.max(-0.9, Math.min(0.35, pitch - (e.clientY - drag.y) * 0.004));
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
+  requestAnimationFrame(frame);
+}
+
+const skoposEl = document.getElementById('skopos-canvas');
+const skoposRead = document.getElementById('skopos-read');
+if (skoposEl && skoposRead) {
+  const skoposOut = readout(skoposRead);
+  spinSkopos(skoposEl, skoposOut);
+  skoposOut.idle();
 }

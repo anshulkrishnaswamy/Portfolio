@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=hestia2">
+<link rel="stylesheet" href="./style.css?v=skopos1">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
   <a href="#hv"><em>KERAUNOS-2c</em>Pravaig</a>
   <a href="#kryos"><em>KRYOS-5c</em>CFRP tank</a>
   <a href="#hestia"><em>HESTIA-3d</em>Companion robot</a>
+  <a href="#slam"><em>SKOPOS-2a</em>Aerial survey</a>
   <a href="#mentors">Referrals</a>
 </nav>
 
@@ -97,14 +98,28 @@
       <p class="lede">A three-axis machine for elder care centres, on a chassis that carries its own compute. The requirement that shapes it is not mechanical: the speech of the people it sits with is inferred on the device and does not leave the room, because that is what makes it deployable where it is meant to be. Everything downstream follows from that one constraint. A model small enough to share unified memory with the operating system, a pipeline that streams instead of waiting for a finished sentence, and a service layer that moves audio and state between the model and the hardware with no network in the path. The cost is latency, and the latency is bought back in the runtime: captured CUDA graphs, weights offloaded to the CPU, quantized models, and a chain built to emit its first audio frame as early as the first tokens allow.</p>
       <div class="plate">
         <canvas id="hestia-canvas" aria-label="Three-revolute-axis machine: base turret, two links, head with microphone aperture, and the compute bay carrying an NVIDIA Jetson Orin and an ESP32 inside the device boundary"></canvas>
-        <div class="plate-bar"><span>Three-axis chain · compute bay on the base</span><span>Jetson Orin · ESP32 · Rust &amp; Go services</span></div>
+        <div class="plate-bar"><span>Three-axis chain · compute bay</span><span>Orin · ESP32 · Rust / Go</span></div>
       </div>
       <div class="readout" id="hestia-read"></div>
       <div class="plate">
         <canvas id="path-canvas" aria-label="Speech-to-speech pipeline inside the device boundary: microphone, streaming speech recognition, language model with CPU offload and quantization, streaming synthesis, speaker, and the interval from end of speech to first audio marked as TTFA"></canvas>
-        <div class="plate-bar"><span>Speech to speech · device-side budget</span><span>CUDA graphs · offload · quantization</span></div>
+        <div class="plate-bar"><span>Speech to speech · device budget</span><span>CUDA graphs · quantization</span></div>
       </div>
       <div class="readout" id="path-read"></div>
+    </div>
+  </section>
+
+  <section id="slam">
+    <div class="wrap">
+      <p class="epithet">SKOPOS-2a</p>
+      <h2>Aerial survey</h2>
+      <p class="lede">One aircraft, one camera, no ranging sensor. The mission is five passes over a site: two nadir at 25 m and 40 m, three oblique at 35 degrees from three headings, at 0.70 to 0.75 frame overlap. The aircraft collects and the reconstruction runs afterwards, and the pose that every frame is placed by comes from a Kalman filter over a 20 Hz inertial stream, GNSS at 1 Hz with 1.5 m accuracy, a barometer and visual odometry. The whole mission is 318 s across 636 ticks; 177 frames are carried into the reconstruction, which finishes in 8 s on one core.</p>
+      <p class="lede">The output changed shape. A lattice of cubes was replaced by a column mesh with vertical faces: 168,272 vertices, 42,068 faces of which 14,417 are vertical, 4.83 MB written in 0.4 s. Vertical faces are what make the file an architectural deliverable, and they exist only where the oblique passes saw the wall. The pose estimate is where this pipeline is still open, and the repository states it plainly: adding visual odometry to the filter makes the estimate worse rather than better, 15.01 m mean and 48.66 m maximum against 1.31 m and 3.20 m on the same seed. A nadir view of near-planar ground is degenerate for the eight-point algorithm, the translation sign needs the GNSS to disambiguate it, and the scale comes from the estimate it was meant to correct. On both seeds the mission does not complete.</p>
+      <div class="plate space">
+        <canvas id="skopos-canvas" aria-label="Three-dimensional render of the survey aircraft: a multirotor with four arms and rotors, a camera pod beneath the hull, and the five survey passes drawn on the ground plane below it"></canvas>
+        <div class="plate-bar"><span>Survey aircraft · five-pass mission</span><span>Camera only · no ranging sensor</span></div>
+      </div>
+      <div class="readout" id="skopos-read"></div>
     </div>
   </section>
 
@@ -155,7 +170,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=hestia2"></script>
-<script src="./sections.js?v=hestia2"></script>
+<script src="./app.js?v=skopos1"></script>
+<script src="./sections.js?v=skopos1"></script>
 </body>
 </html>
