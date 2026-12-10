@@ -1909,7 +1909,7 @@ const MESH = [
 
     function draw() {
       const w = cv.clientWidth || 340;
-      const h = Math.round(Math.min(w * 0.62, 400));
+      const h = Math.round(w > 640 ? Math.min(w * 0.62, 470) : w * 0.92);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.style.height = h + 'px';
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -1951,10 +1951,30 @@ const MESH = [
       }
       quads.sort((a, b) => raw(a.i * step, a.j * step, a.zc)[2] - raw(b.i * step, b.j * step, b.zc)[2]);
       const mix = (a) => 'rgb(' + Math.round(8 + 225 * a) + ',' + Math.round(10 + 226 * a) + ',' + Math.round(16 + 226 * a) + ')';
+      const L = [-0.38, -0.52, 0.76], Ln = Math.hypot(L[0], L[1], L[2]);
+      const lx = L[0] / Ln, ly = L[1] / Ln, lz = L[2] / Ln;
+      /* Lighting normals come from a 5 x 5 mean of the height field, so the form reads as one
+         mass. The geometry itself stays the stepped column mesh: nothing is smoothed. */
+      const Hs = new Float64Array(nx * ny);
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          let sum = 0, cnt = 0;
+          for (let dj = -2; dj <= 2; dj++) {
+            for (let di = -2; di <= 2; di++) {
+              const v = (i + di >= 0 && i + di < nx && j + dj >= 0 && j + dj < ny) ? Z(i + di, j + dj) : null;
+              if (v != null) { sum += v; cnt++; }
+            }
+          }
+          Hs[j * nx + i] = cnt ? sum / cnt : zmin;
+        }
+      }
+      const H = (i, j) => Hs[Math.min(ny - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
       quads.forEach((q) => {
         const t = (q.zc - zmin) / (zmax - zmin);
-        const dz = Math.max(Math.abs(q.zs[0] - q.zs[1]), Math.abs(q.zs[1] - q.zs[2]), Math.abs(q.zs[2] - q.zs[3]), Math.abs(q.zs[3] - q.zs[0]));
-        const slope = Math.min(dz / 1.6, 1);
+        const gx = (H(q.i + 2, q.j + 1) - H(q.i - 2, q.j + 1)) / (4 * step);
+        const gy = (H(q.i + 1, q.j + 2) - H(q.i + 1, q.j - 2)) / (4 * step);
+        const nn = Math.hypot(gx, gy, 1);
+        const lam = Math.max(0, (-gx * lx - gy * ly + lz) / nn);
         const pts = [
           P(q.i * step, q.j * step, q.zs[0]),
           P((q.i + 2) * step, q.j * step, q.zs[1]),
@@ -1965,9 +1985,9 @@ const MESH = [
         g.moveTo(pts[0][0], pts[0][1]);
         for (let k = 1; k < 4; k++) g.lineTo(pts[k][0], pts[k][1]);
         g.closePath();
-        g.fillStyle = mix(0.035 + 0.30 * t + 0.07 * slope);
+        g.fillStyle = mix(Math.min(0.72, 0.09 + 0.58 * lam + 0.10 * t));
         g.fill();
-        g.strokeStyle = 'rgba(233,236,242,0.07)';
+        g.strokeStyle = 'rgba(233,236,242,0.05)';
         g.lineWidth = 0.5;
         g.stroke();
       });
