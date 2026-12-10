@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=slam3">
+<link rel="stylesheet" href="./style.css?v=kryos2">
 </head>
 <body>
 
@@ -35,7 +35,7 @@
 <nav class="menu" id="menu" hidden>
   <a href="#aimc"><em>AKADEMIA-6b</em>AIMC</a>
   <a href="#hv"><em>KERAUNOS-2c</em>Pravaig</a>
-  <a href="#slam"><em>TOPOS-3c</em>SLAM</a>
+  <a href="#kryos"><em>KRYOS-5c</em>CFRP tank</a>
   <a href="#mentors">The people who checked it</a>
 </nav>
 
@@ -75,16 +75,17 @@
     </div>
   </section>
 
-  <section id="slam">
+  <section id="kryos">
     <div class="wrap">
-      <p class="epithet">TOPOS-3c</p>
-      <h2>SLAM</h2>
-      <p class="lede">A swarm that maps a site in three dimensions and hands back a vector file. Three layers meet in one picture: flight dynamics under a cascade controller, a lidar sweeping 72 azimuths by 12 elevations, and a mesh that carries the map between drones over a radio that loses packets. The map is a 3-D voxel occupancy grid, 0.5 m to an edge and occupied at two hits, and that choice is what makes the output a mesh rather than an elevation surface: a height field throws away everything that is not a top surface. The same choice sets the accuracy ceiling, because a voxel holds a hit count and never a probability.</p>
+      <p class="epithet">KRYOS-5c</p>
+      <h2>CFRP tank</h2>
+      <p class="lede">A composite-overwrapped vessel for a cryogen, drawn as the argument it actually is. The overwrap carries the pressure, the liner stops the fluid permeating out, and the insulation holds ambient away from it, and every one of those three is bought at the expense of the other two: wall thickness adds conduction path, insulation adds mass and diameter, and the relief path that keeps the tank safe is a hole in the insulation by definition. What the tank is for is thermodynamic, so the calculation that governs it is the cycle: how much cold the fluid is worth, and how fast heat leak takes it away as boil-off.</p>
+      <p class="pending">Engagement detail — to be added.</p>
       <div class="plate">
-        <canvas id="slam-canvas" aria-label="A swarm of three drones mapping a site: voxel occupancy grid, lidar fan, flight ceiling and telemetry mesh"></canvas>
-        <div class="plate-bar"><span>Voxel map · lidar · telemetry mesh</span><span>3 drones · simulated · OBJ + PLY</span></div>
+        <canvas id="kryos-canvas" aria-label="Cutaway of a composite-overwrapped cryogenic pressure vessel: winding, overwrap section, liner, multilayer insulation, bosses, relief path and support skirt"></canvas>
+        <div class="plate-bar"><span>Composite-overwrapped cryogenic vessel · cutaway</span><span>Overwrap · liner · insulation</span></div>
       </div>
-      <div class="readout" id="slam-read"></div>
+      <div class="readout" id="kryos-read"></div>
     </div>
   </section>
 
@@ -134,7 +135,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=slam3"></script>
-<script src="./sections.js?v=slam3"></script>
+<script src="./app.js?v=kryos2"></script>
+<script src="./sections.js?v=kryos2"></script>
 </body>
 </html>
