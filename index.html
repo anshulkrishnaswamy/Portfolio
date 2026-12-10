@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=stages1">
+<link rel="stylesheet" href="./style.css?v=pack8">
 </head>
 <body>
 
@@ -74,12 +74,25 @@
     <div class="wrap">
       <p class="epithet">KERAUNOS-2c</p>
       <h2><a class="title-link" href="https://www.pravaig.com/">600V eVTOL UAV</a></h2>
-      <p class="lede">A 600 V pack for a VTOL drone, drawn as the path that actually closes: modules into precharge, contactors, fuse and shunt, with the BMS watching all of it and a shared-inductor balancer that moves charge instead of burning it. The binding constraint is thermal margin at VTOL discharge rates, and every other choice in the pack is made against it.</p>
+      <p class="lede">A 600 V pack for a VTOL drone, built as the path that actually closes: modules stacked in series to reach the link voltage, a precharge path that brings the inverter capacitance up through a resistor before the main contactors close, then contactors, fuse and shunt, with the BMS watching every module and a shared-inductor balancer that moves charge between modules instead of burning the difference in resistors. The binding constraint is thermal margin at VTOL discharge rates, and every other choice in the pack is made against it.</p>
+      <p class="lede">Two things act on the pack and they are not the same shape. The aircraft asks for power through a mission: multirotor hover is the expensive part, wing-borne cruise is cheap, and the two hovers bracket the flight. The lab asks for a commanded charge and discharge cycle, constant current into a voltage limit and then a taper, with rests either side. Both are drawn below as mock-ups, shaped from the physics of the aircraft class and the CC-CV discipline rather than from a logged run, because no logged cycle from this pack is in the public record. The casing is the CFRP enclosure that carries the modules, the busbar channel and the BMS, with the connector bulkhead and vent on its face.</p>
       <div class="plate">
-        <canvas id="hv-canvas" aria-label="High-voltage battery pack schematic with contactors, precharge, fuse, shunt, BMS, balancer and a CDC profile"></canvas>
-        <div class="plate-bar"><span>Pack topology · 600 V DC</span><span>CDC · IP · TRTP · isolation</span></div>
+        <canvas id="hv-mission-canvas" aria-label="Mock-up of pack power through a VTOL mission: hover at takeoff at the peak, a steep fall through transition to a low cruise plateau, a rise through transition back to a landing hover, and power to zero at touchdown"></canvas>
+        <div class="plate-bar"><span>Power through a VTOL mission</span><span>Mock-up · relative</span></div>
       </div>
-      <div class="readout" id="hv-read"></div>
+      <div class="plate">
+        <canvas id="hv-cdc-canvas" aria-label="Mock-up of a commanded charge and discharge cycle: constant current into a voltage limit, a current taper at constant voltage, a rest, a constant-current discharge to the lower limit, and a rest, with commanded current and voltage on separate relative axes"></canvas>
+        <div class="plate-bar"><span>Commanded charge and discharge cycle</span><span>Mock-up · script, not a logged run</span></div>
+      </div>
+      <p class="lede">The balancer is one inductor shared across the stack rather than one per cell. A pair of selection switches connects a chosen cell across that inductor: closing the pair on the higher cell builds current in it from that cell, and opening the pair lets the inductor push the same charge into the lower one through its own pair. One inductor therefore does the work of many, and the price is conduction loss in two switches per transfer and a balancing current set by the cell voltage across the inductance, which is small because the inductor is small.</p>
+      <div class="plate">
+        <canvas id="hv-bal-canvas" aria-label="Schematic of a shared-inductor active balancer: a cell stack with taps and sense lines into a monitor, a pair of MOSFET selection switches per cell, one shared inductor across the two rails, a snubber capacitor and a gate drive"></canvas>
+        <div class="plate-bar"><span>Shared-inductor balancer</span><span>Representative architecture</span></div>
+      </div>
+      <div class="plate">
+        <canvas id="hv-casing-canvas" aria-label="Mock-up of the CFRP pack casing: a plan with the lid off showing four module bays, busbar channel, BMS board and coolant manifold, and a section through the wall, lid gasket land, connector bulkhead, vent and mounting feet"></canvas>
+        <div class="plate-bar"><span>Pack enclosure</span><span>Mock-up · CFRP casing</span></div>
+      </div>
     </div>
   </section>
 
@@ -183,7 +196,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=stages1"></script>
-<script src="./sections.js?v=stages1"></script>
+<script src="./app.js?v=pack8"></script>
+<script src="./sections.js?v=pack8"></script>
 </body>
 </html>

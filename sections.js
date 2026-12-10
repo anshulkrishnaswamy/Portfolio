@@ -2017,3 +2017,461 @@ const MESH = [
     }
   });
 })();
+
+/* ------------------------------------------------------- 600V pack figures
+   Three mock-ups for the pack section. None of them is a logged run: the
+   mission curve is shaped from the physics of a multirotor that transitions
+   to wing-borne flight, the cycle is a commanded script, and the casing is a
+   layout drawing. The plate bars say so. */
+(function hvFigures() {
+  const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
+  const lab = (ctx, txt, x, y, a, align, px) => {
+    ctx.font = mono(px || 9);
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.textAlign = align || 'left';
+    ctx.fillText(txt, x, y);
+    ctx.textAlign = 'left';
+  };
+  const hatch = (ctx, x, y, w, h, gap, a) => {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 0.7; ctx.beginPath();
+    for (let i = -h; i < w; i += gap) { ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + h, y); }
+    ctx.stroke();
+    ctx.restore();
+  };
+  const field = (ctx, b, rows) => {
+    ctx.fillStyle = hair(0.022); ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = hair(0.055); ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 1; i < rows; i++) {
+      const y = b.y + (b.h * i) / rows;
+      ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = hair(0.18); ctx.lineWidth = 1;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+  };
+  const smooth = (v) => v * v * (3 - 2 * v);
+  const trace = (ctx, b, pts, pick, a) => {
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.4; ctx.beginPath();
+    const n = 420;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      const x = b.x + u * b.w;
+      const y = b.y + b.h - pick(u) * b.h;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  };
+
+  /* ---------------------------------------------------- 1 · mission power */
+  const MISSION = [
+    ['TAKEOFF HOVER', 0.00, 0.11],
+    ['TRANSITION', 0.11, 0.24],
+    ['CRUISE', 0.24, 0.63],
+    ['TRANSITION', 0.63, 0.75],
+    ['LANDING HOVER', 0.75, 1.00],
+  ];
+  // relative power, shape only: induced power in hover, drag in cruise
+  const MK = [[0, 0.03], [0.012, 0.88], [0.05, 0.93], [0.10, 0.96], [0.15, 0.70],
+    [0.21, 0.39], [0.26, 0.31], [0.34, 0.27], [0.48, 0.265], [0.60, 0.285],
+    [0.68, 0.56], [0.75, 0.88], [0.84, 0.86], [0.93, 0.83], [0.975, 0.34], [1, 0.0]];
+  const missionPower = (u) => {
+    for (let i = 1; i < MK.length; i++) {
+      if (u <= MK[i][0]) {
+        const [u0, p0] = MK[i - 1], [u1, p1] = MK[i];
+        return p0 + (p1 - p0) * smooth((u - u0) / (u1 - u0));
+      }
+    }
+    return 0;
+  };
+
+  function drawMission(ctx, W, H, mob) {
+    const b = mob ? { x: 40, y: 96, w: W - 76, h: 176 } : { x: 110, y: 150, w: W - 230, h: 330 };
+    field(ctx, b, 4);
+    // phase rules and names
+    MISSION.forEach(([name, u0, u1], i) => {
+      const x = b.x + u0 * b.w;
+      if (i > 0) {
+        ctx.strokeStyle = hair(0.13); ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke();
+      }
+      const cx = b.x + ((u0 + u1) / 2) * b.w;
+      const mid = (u0 + u1) / 2;
+      const py = b.y + b.h - missionPower(mid) * b.h;
+      if (!mob) {
+        ctx.strokeStyle = hair(0.2); ctx.beginPath();
+        ctx.moveTo(cx, b.y + b.h + 6); ctx.lineTo(cx, b.y + b.h + 12); ctx.stroke();
+      }
+      lab(ctx, mob ? name.split(' ')[0] : name, cx, b.y + b.h + (mob ? 20 : 26), 0.34, 'center', mob ? 7 : 9);
+      void py;
+    });
+    trace(ctx, b, null, missionPower, 0.82);
+    // fill under the curve, faint
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + b.h);
+    for (let i = 0; i <= 240; i++) {
+      const u = i / 240;
+      ctx.lineTo(b.x + u * b.w, b.y + b.h - missionPower(u) * b.h);
+    }
+    ctx.lineTo(b.x + b.w, b.y + b.h);
+    ctx.closePath();
+    ctx.fillStyle = hair(0.05); ctx.fill();
+    lab(ctx, 'POWER · relative', b.x, b.y - 16, 0.34, 'left', mob ? 7 : 9);
+    const note = (u, txt, dy) => {
+      const x = b.x + u * b.w, y = b.y + b.h - missionPower(u) * b.h;
+      lab(ctx, txt, x, y + dy, 0.44, 'center', mob ? 7 : 9);
+    };
+    note(0.05, mob ? 'hover' : 'hover · induced power over the disc', -18);
+    note(0.42, mob ? 'cruise' : 'cruise · lift off the wing', -16);
+    note(0.83, mob ? 'landing hover' : 'landing hover · lighter pack, lower peak', 22);
+  }
+
+  /* ------------------------------------------------------ 2 · CDC script */
+  const CDC = [
+    ['CC CHARGE', 0.00, 0.30],
+    ['CV CHARGE', 0.30, 0.52],
+    ['REST', 0.52, 0.64],
+    ['DISCHARGE', 0.64, 0.88],
+    ['REST', 0.88, 1.00],
+  ];
+  const cdcI = (u) => (u < 0.30 ? 0.74
+    : u < 0.52 ? 0.74 * Math.exp(-(u - 0.30) * 15)
+      : u < 0.64 ? 0
+        : u < 0.88 ? -0.84 : 0);
+  const cdcV = (u) => (u < 0.30 ? 0.26 + (u / 0.30) * 0.66
+    : u < 0.52 ? 0.92
+      : u < 0.64 ? 0.92 - ((u - 0.52) / 0.12) * 0.07
+        : u < 0.88 ? 0.85 - ((u - 0.64) / 0.24) * 0.53
+          : 0.32 + ((u - 0.88) / 0.12) * 0.06);
+
+  function drawCdc(ctx, W, H, mob) {
+    const bx = mob ? 40 : 120, bw = mob ? W - 76 : W - 250;
+    const cur = { x: bx, y: mob ? 116 : 140, w: bw, h: mob ? 128 : 170 };
+    const vol = { x: bx, y: mob ? 330 : 380, w: bw, h: mob ? 128 : 170 };
+    [cur, vol].forEach((b) => field(ctx, b, 4));
+    CDC.forEach(([name, u0, u1], i) => {
+      const x = cur.x + u0 * cur.w;
+      if (i > 0) {
+        ctx.strokeStyle = hair(0.1); ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(x, cur.y); ctx.lineTo(x, vol.y + vol.h); ctx.stroke();
+      }
+      const cx = cur.x + ((u0 + u1) / 2) * cur.w;
+      lab(ctx, name, cx, cur.y - 12, 0.34, 'center', mob ? 7 : 9);
+    });
+    // current: zero line, then the command
+    const zy = cur.y + cur.h - 0.5 * cur.h;
+    ctx.strokeStyle = hair(0.2); ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(cur.x, zy); ctx.lineTo(cur.x + cur.w, zy); ctx.stroke();
+    ctx.setLineDash([]);
+    trace(ctx, cur, null, (u) => 0.5 + cdcI(u) * 0.5, 0.82);
+    trace(ctx, vol, null, (u) => (cdcV(u) - 0.2) / 0.8, 0.82);
+    lab(ctx, 'CURRENT · relative', cur.x, cur.y - (mob ? 26 : 30), 0.34, 'left', mob ? 7 : 9);
+    lab(ctx, 'VOLTAGE · relative', vol.x, vol.y - 16, 0.34, 'left', mob ? 7 : 9);
+    lab(ctx, 'charge +', cur.x + cur.w + 8, cur.y + cur.h * 0.24, 0.3, 'left', mob ? 7 : 8);
+    lab(ctx, 'discharge −', cur.x + cur.w + 8, cur.y + cur.h * 0.78, 0.3, 'left', mob ? 7 : 8);
+    if (!mob) {
+      lab(ctx, 'constant current into the voltage limit', cur.x + 0.15 * cur.w, cur.y + cur.h * 0.30, 0.4, 'center', 9);
+      lab(ctx, 'taper at constant voltage', cur.x + 0.41 * cur.w, cur.y + cur.h * 0.44, 0.4, 'center', 9);
+      lab(ctx, 'open circuit · voltage relaxes', vol.x + 0.58 * cur.w, vol.y + vol.h * 0.40, 0.4, 'center', 9);
+    }
+  }
+
+  /* --------------------------------------------------- 3 · pack enclosure */
+  function drawCasing(ctx, W, H, mob) {
+    const plan = mob ? { x: 26, y: 74, w: W - 52, h: 208 } : { x: 110, y: 150, w: 520, h: 270 };
+    const sect = mob ? { x: 26, y: 348, w: W - 52, h: 168 } : { x: 700, y: 200, w: 400, h: 190 };
+    const px = (v) => (mob ? 7 : 9);
+
+    /* plan, lid off */
+    ctx.strokeStyle = hair(0.28); ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.strokeRect(plan.x - 9, plan.y - 9, plan.w + 18, plan.h + 18);
+    ctx.setLineDash([]);
+    lab(ctx, 'lid outline', plan.x - 9, plan.y - 15, 0.28, 'left', px());
+    ctx.strokeRect(plan.x, plan.y, plan.w, plan.h);
+    ctx.strokeStyle = hair(0.14);
+    ctx.strokeRect(plan.x + 5, plan.y + 5, plan.w - 10, plan.h - 10);
+
+    // busbar channel along the top
+    const ch = { x: plan.x + 14, y: plan.y + 12, w: plan.w - 28, h: mob ? 12 : 16 };
+    ctx.strokeStyle = hair(0.22); ctx.strokeRect(ch.x, ch.y, ch.w, ch.h);
+    ctx.strokeStyle = hair(0.1);
+    for (let i = 1; i < 8; i++) {
+      const x = ch.x + (ch.w * i) / 8;
+      ctx.beginPath(); ctx.moveTo(x, ch.y); ctx.lineTo(x, ch.y + ch.h); ctx.stroke();
+    }
+    lab(ctx, 'busbar channel', ch.x + ch.w - 2, ch.y - 5, 0.3, 'right', px());
+
+    // four module bays
+    const baysTop = ch.y + ch.h + (mob ? 12 : 20);
+    const baysH = plan.h - (baysTop - plan.y) - (mob ? 44 : 62);
+    const bw = (plan.w - 28 - 3 * (mob ? 6 : 10)) / 4;
+    for (let i = 0; i < 4; i++) {
+      const x = plan.x + 14 + i * (bw + (mob ? 6 : 10));
+      ctx.strokeStyle = hair(0.24); ctx.strokeRect(x, baysTop, bw, baysH);
+      hatch(ctx, x + 1, baysTop + 1, bw - 2, baysH - 2, 7, 0.07);
+      lab(ctx, 'M' + (i + 1), x + 4, baysTop + 12, 0.34, 'left', px());
+    }
+    lab(ctx, 'module bays', plan.x + 14, baysTop - 6, 0.3, 'left', px());
+
+    // BMS board bottom-left, coolant manifold right edge
+    const bms = { x: plan.x + 14, y: baysTop + baysH + (mob ? 22 : 26), w: plan.w * 0.34, h: mob ? 16 : 22 };
+    ctx.strokeStyle = hair(0.22); ctx.strokeRect(bms.x, bms.y, bms.w, bms.h);
+    ctx.strokeStyle = hair(0.12);
+    for (let i = 0; i < 5; i++) {
+      const x = bms.x + 6 + i * (bms.w - 12) / 5;
+      ctx.strokeRect(x, bms.y + 4, (bms.w - 12) / 5 - 4, bms.h - 8);
+    }
+    lab(ctx, 'BMS', bms.x + bms.w + 8, bms.y + bms.h / 2 + 3, 0.3, 'left', px());
+    const man = { x: plan.x + plan.w - 14 - (mob ? 10 : 14), y: baysTop, w: mob ? 10 : 14, h: baysH };
+    ctx.strokeStyle = hair(0.22); ctx.strokeRect(man.x, man.y, man.w, man.h);
+    ctx.strokeStyle = hair(0.1);
+    for (let i = 1; i < 6; i++) {
+      const y = man.y + (man.h * i) / 6;
+      ctx.beginPath(); ctx.moveTo(man.x, y); ctx.lineTo(man.x + man.w, y); ctx.stroke();
+    }
+    lab(ctx, 'coolant manifold', plan.x + plan.w - 14 - (mob ? 10 : 14) - 2, baysTop - 6, 0.3, 'right', px());
+    lab(ctx, 'PLAN · lid off', plan.x, plan.y - (mob ? 26 : 32), 0.44, 'left', px());
+
+    /* section through the wall */
+    const wall = mob ? 7 : 9;
+    const sx = sect.x, sy = sect.y + (mob ? 26 : 30), sw = sect.w, sh = sect.h - (mob ? 60 : 74);
+    ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
+    ctx.strokeRect(sx, sy, sw, sh);
+    hatch(ctx, sx, sy, sw, wall, 6, 0.1);
+    hatch(ctx, sx, sy + sh - wall, sw, wall, 6, 0.1);
+    hatch(ctx, sx, sy, wall, sh, 6, 0.1);
+    hatch(ctx, sx + sw - wall, sy, wall, sh, 6, 0.1);
+    // lid with gasket land
+    ctx.strokeStyle = hair(0.3);
+    ctx.strokeRect(sx - 10, sy - (mob ? 12 : 16), sw + 20, mob ? 12 : 16);
+    ctx.strokeStyle = hair(0.14);
+    ctx.beginPath();
+    ctx.moveTo(sx - 6, sy - 3); ctx.lineTo(sx + sw + 6, sy - 3);
+    ctx.stroke();
+    if (mob) lab(ctx, 'lid · gasket land', sx + sw - 2, sy - 18, 0.32, 'right', px());
+    else lab(ctx, 'lid · gasket land', sx + sw + 16, sy - 20, 0.32, 'left', px());
+    // feet
+    ctx.strokeStyle = hair(0.2);
+    [0.16, 0.72].forEach((f) => {
+      const fx = sx + f * sw, fw = mob ? 34 : 54;
+      ctx.beginPath();
+      ctx.moveTo(fx, sy + sh);
+      ctx.lineTo(fx - 4, sy + sh + (mob ? 12 : 16));
+      ctx.lineTo(fx + fw, sy + sh + (mob ? 12 : 16));
+      ctx.lineTo(fx + fw + 4, sy + sh);
+      ctx.stroke();
+    });
+    lab(ctx, 'mounting feet', sx + 0.16 * sw, sy + sh + (mob ? 26 : 32), 0.3, 'left', px());
+    // bulkhead connector on the left face, vent on the right
+    const con = { x: sx, y: sy + sh * 0.34, w: wall + 8, h: mob ? 16 : 20 };
+    ctx.strokeStyle = hair(0.34); ctx.strokeRect(con.x - 8, con.y, con.w, con.h);
+    ctx.strokeStyle = hair(0.16);
+    for (let i = 0; i < 3; i++) {
+      const y = con.y + 4 + i * (con.h - 8) / 3;
+      ctx.beginPath(); ctx.moveTo(con.x - 8, y); ctx.lineTo(con.x - 2, y); ctx.stroke();
+    }
+    lab(ctx, 'HV connector', con.x - 4, con.y - 8, 0.32, 'left', px());
+    ctx.strokeStyle = hair(0.28);
+    ctx.beginPath();
+    ctx.arc(sx + sw, sy + sh * 0.3, mob ? 5 : 6, 0, Math.PI * 2);
+    ctx.stroke();
+    lab(ctx, 'vent', sx + sw + (mob ? 10 : 14), sy + sh * 0.3 + 3, 0.32, 'left', px());
+    lab(ctx, 'wall · CFRP laminate', sx + sw / 2, sy + sh + (mob ? 44 : 52), 0.3, 'center', px());
+    lab(ctx, 'SECTION', sx, sect.y + (mob ? 4 : 6), 0.44, 'left', px());
+  }
+
+  const wrap = (draw) => (ctx, W, H) => {
+    ctx.fillStyle = '#05070c';
+    ctx.fillRect(0, 0, W, H);
+    draw(ctx, W, H, W < 640);
+  };
+
+  const none = () => [];
+  const mission = document.getElementById('hv-mission-canvas');
+  const cdc = document.getElementById('hv-cdc-canvas');
+  const casing = document.getElementById('hv-casing-canvas');
+  if (mission) plate(mission, {
+    desk: { W: 1200, H: 560, draw: wrap(drawMission), regions: none },
+    mob: { W: 400, H: 380, draw: wrap(drawMission), regions: none },
+  }, () => {});
+  if (cdc) plate(cdc, {
+    desk: { W: 1200, H: 620, draw: wrap(drawCdc), regions: none },
+    mob: { W: 400, H: 520, draw: wrap(drawCdc), regions: none },
+  }, () => {});
+  if (casing) plate(casing, {
+    desk: { W: 1200, H: 560, draw: wrap(drawCasing), regions: none },
+    mob: { W: 400, H: 600, draw: wrap(drawCasing), regions: none },
+  }, () => {});
+})();
+
+/* --------------------------------------------------- shared-inductor balancer
+   Representative architecture, not a copy of their board: one inductor shared
+   across the stack, a selection pair per cell, one pair enabled at a time. */
+(function balancerPlate() {
+  const cv = document.getElementById('hv-bal-canvas');
+  if (!cv) return;
+  const mono = (px, wt) => `${wt || 500} ${px}px "GT America", system-ui, sans-serif`;
+  const lab = (ctx, txt, x, y, a, align, px) => {
+    ctx.font = mono(px || 9);
+    ctx.fillStyle = hair(a == null ? 0.5 : a);
+    ctx.textAlign = align || 'left';
+    ctx.fillText(txt, x, y);
+    ctx.textAlign = 'left';
+  };
+  const line = (ctx, x0, y0, x1, y1, a) => {
+    ctx.strokeStyle = hair(a == null ? 0.45 : a); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  };
+  const dot = (ctx, x, y, a) => {
+    ctx.fillStyle = hair(a == null ? 0.6 : a);
+    ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+  };
+  // a wire that hops over another one instead of touching it
+  const hop = (ctx, x0, x1, y, at, a) => {
+    ctx.strokeStyle = hair(a == null ? 0.45 : a); ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, y); ctx.lineTo(at - 5, y);
+    ctx.arc(at, y, 5, Math.PI, 0, false);
+    ctx.lineTo(x1, y);
+    ctx.stroke();
+  };
+
+  /* horizontal MOSFET: source left with the N-channel arrow, drain right,
+     gate bar above. Three-dash channel, no body diode: at this size the diode
+     reads as a box around the symbol. */
+  function mosfet(ctx, cx, y, s, a) {
+    const L = 17 * s;
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.5;
+    [[-L, -L / 2.4], [-L / 3.6, L / 3.6], [L / 2.4, L]].forEach(([a0, a1]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + a0, y); ctx.lineTo(cx + a1, y);
+      ctx.stroke();
+    });
+    ctx.beginPath();                                     // gate bar
+    ctx.moveTo(cx - L * 0.9, y - 8 * s); ctx.lineTo(cx + L * 0.9, y - 8 * s);
+    ctx.stroke();
+    line(ctx, cx - L * 0.6, y - 9 * s, cx - L * 0.6, y - 24 * s, a * 0.9);  // gate lead up
+    line(ctx, cx - L, y, cx - L - 14 * s, y, a);         // source
+    line(ctx, cx + L, y, cx + L + 14 * s, y, a);         // drain
+    // N-channel arrow on the source lead, pointing into the channel
+    ctx.beginPath();
+    ctx.moveTo(cx - L - 3 * s, y - 3.6 * s);
+    ctx.lineTo(cx - L - 3 * s, y + 3.6 * s);
+    ctx.lineTo(cx - L + 4 * s, y);
+    ctx.closePath();
+    ctx.stroke();
+    return { src: [cx - L - 14 * s, y], drn: [cx + L + 14 * s, y], gate: [cx - L * 0.6, y - 24 * s] };
+  }
+
+  function cellSym(ctx, x, y, w, a) {
+    ctx.strokeStyle = hair(a); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y - 4); ctx.lineTo(x + w / 2, y - 4); ctx.stroke();
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x - w / 3, y + 4); ctx.lineTo(x + w / 3, y + 4); ctx.stroke();
+    line(ctx, x, y - 4, x, y - 16, a * 0.9);
+    line(ctx, x, y + 4, x, y + 16, a * 0.9);
+  }
+
+  function draw(ctx, W, H, mob) {
+    const s = mob ? 0.85 : 1.5;
+    const L = mob
+      ? { mon: { x: 12, y: 104, w: 60, h: 280 }, cellX: 112, plate: 30, top: 130, cellH: 64,
+          tap: 128, sw: 174, bus: 138, railA: 252, railB: 304, indY: 90, capY: 424,
+          drv: { x: 150, y: 448, w: 210, h: 40 }, noteX: 12, noteY: 512 }
+      : { mon: { x: 60, y: 190, w: 130, h: 340 }, cellX: 250, plate: 64, top: 150, cellH: 92,
+          tap: 316, sw: 408, bus: 366, railA: 664, railB: 776, indY: 96, capY: 512,
+          drv: { x: 330, y: 546, w: 320, h: 56 }, noteX: 828, noteY: 186 };
+    const px = mob ? 7 : 9;
+    const N = 4;
+
+    /* cells and taps */
+    for (let k = 0; k < N; k++) {
+      const yc = L.top + k * L.cellH + L.cellH / 2;
+      cellSym(ctx, L.cellX, yc, L.plate, 0.62);
+      lab(ctx, 'k' + (k + 1), L.cellX + L.plate / 2 + (mob ? 2 : 8), yc + 3, 0.26, 'left', px);
+    }
+    line(ctx, L.cellX, L.top - 16, L.cellX, L.top + N * L.cellH - 16, 0.42);
+    for (let k = 0; k <= N; k++) {
+      const y = L.top + k * L.cellH;
+      dot(ctx, L.cellX, y, 0.6);
+      line(ctx, L.cellX, y, L.tap, y, 0.42);
+      if (k > 0 && k < N) {
+        line(ctx, L.cellX - 12, y, L.mon.x + L.mon.w, y, 0.2);
+        dot(ctx, L.mon.x + L.mon.w, y, 0.42);
+      }
+    }
+    lab(ctx, mob ? 'stack' : 'stack · n cells in series', L.cellX - 46, L.top - 26, 0.34, 'left', px);
+
+    /* one selection pair per cell */
+    for (let k = 0; k < N; k++) {
+      const yTop = L.top + k * L.cellH, yBot = yTop + L.cellH;
+      const t = mosfet(ctx, L.sw, yTop, s, 0.8);
+      line(ctx, L.tap, yTop, t.src[0], yTop, 0.42);
+      line(ctx, t.drn[0], yTop, L.railA, yTop, 0.42);
+      dot(ctx, L.railA, yTop, 0.55);
+      line(ctx, t.gate[0], t.gate[1], t.gate[0], yTop - 32 * s, 0.4);
+      line(ctx, t.gate[0], yTop - 32 * s, L.bus, yTop - 32 * s, 0.4);
+      const b = mosfet(ctx, L.sw, yBot, s, 0.8);
+      line(ctx, L.tap, yBot, b.src[0], yBot, 0.42);
+      hop(ctx, b.drn[0], L.railB, yBot, L.railA, 0.42);
+      dot(ctx, L.railB, yBot, 0.55);
+      line(ctx, b.gate[0], b.gate[1], b.gate[0], yBot - 32 * s, 0.4);
+      line(ctx, b.gate[0], yBot - 32 * s, L.bus, yBot - 32 * s, 0.4);
+    }
+    line(ctx, L.bus, L.top - 32 * s, L.bus, L.drv.y + L.drv.h / 2, 0.4);
+
+    /* rails, shared inductor, snubber */
+    line(ctx, L.railA, L.indY, L.railA, L.capY + 12, 0.6);
+    line(ctx, L.railB, L.indY, L.railB, L.capY + 12, 0.6);
+    const len = L.railB - L.railA, r = len / 8;
+    ctx.strokeStyle = hair(0.85); ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) ctx.arc(L.railA + r + i * 2 * r, L.indY, r, Math.PI, 0, false);
+    ctx.stroke();
+    lab(ctx, mob ? 'L' : 'L · one inductor, shared', L.railA - 10, L.indY - 20, 0.55, mob ? 'left' : 'right', px);
+    // snubber
+    const cx = (L.railA + L.railB) / 2;
+    line(ctx, L.railA, L.capY, cx - 4 * s, L.capY, 0.45);
+    line(ctx, cx + 4 * s, L.capY, L.railB, L.capY, 0.45);
+    ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4 * s, L.capY - 10 * s); ctx.lineTo(cx - 4 * s, L.capY + 10 * s);
+    ctx.moveTo(cx + 4 * s, L.capY - 10 * s); ctx.lineTo(cx + 4 * s, L.capY + 10 * s);
+    ctx.stroke();
+    lab(ctx, mob ? 'C' : 'C · snubber', L.railB + 10, L.capY + 4, 0.34, 'left', px);
+
+    /* monitor */
+    ctx.strokeStyle = hair(0.3); ctx.lineWidth = 1;
+    ctx.strokeRect(L.mon.x, L.mon.y, L.mon.w, L.mon.h);
+    lab(ctx, 'cell monitor', L.mon.x + 8, L.mon.y + 18, 0.52, 'left', px);
+    lab(ctx, 'sense lines', L.mon.x + 8, L.mon.y + 32, 0.26, 'left', px);
+
+    /* gate drive */
+    ctx.strokeStyle = hair(0.3);
+    ctx.strokeRect(L.drv.x, L.drv.y, L.drv.w, L.drv.h);
+    lab(ctx, 'gate drive', L.drv.x + 10, L.drv.y + 20, 0.52, 'left', px);
+    lab(ctx, 'one pair enabled at a time', L.drv.x + 10, L.drv.y + 35, 0.26, 'left', px);
+
+    /* notes */
+    const notes = mob
+      ? ['pair k closes on the higher cell: current builds in L,',
+         'then L delivers into the lower cell through its pair.',
+         'cost: two switches conduct per transfer.']
+      : ['A pair closes on the higher cell: current builds in the shared inductor from that cell.',
+         'Open the pair and the inductor delivers the same charge into the lower cell through its pair.',
+         'The inductor does the work of many. The cost is conduction in two switches per transfer,',
+         'and a balancing current set by the cell voltage across the inductance, so it stays small.'];
+    notes.forEach((n, i) => lab(ctx, n, L.noteX, L.noteY + i * (mob ? 15 : 24), 0.4, 'left', px));
+  }
+
+  const wrap = (mob) => (ctx, W, H) => {
+    ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
+    draw(ctx, W, H, mob);
+  };
+  plate(cv, {
+    desk: { W: 1200, H: 640, draw: wrap(false), regions: () => [] },
+    mob: { W: 400, H: 560, draw: wrap(true), regions: () => [] },
+  }, () => {});
+})();
