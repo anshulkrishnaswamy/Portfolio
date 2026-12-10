@@ -503,9 +503,11 @@ function spinSlam(canvas, out) {
   })();
 }
 
-const slamOut = readout(document.getElementById('slam-read'));
-if (slamOut) {
-  spinSlam(document.getElementById('slam-canvas'), slamOut);
+const slamEl = document.getElementById('slam-canvas');
+const slamRead = document.getElementById('slam-read');
+if (slamEl && slamRead) {
+  const slamOut = readout(slamRead);
+  spinSlam(slamEl, slamOut);
   slamOut.idle();
 }
 
@@ -563,13 +565,36 @@ function drawKryos(ctx, W, H) {
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, W, H);
 
-  const x0 = W * 0.28, x1 = W * 0.70, cy = H * 0.50, R = H * 0.20;
+  const x0 = W * 0.28, x1 = W * 0.70, cy = H * 0.44, R = H * 0.19;
+
+  /* ---- support skirt, behind the tank so it reads as a cradle */
+  const by = H * 0.70, sx = x0 - R * 0.28, sy = cy + R * 0.62;
+  ctx.beginPath();
+  ctx.moveTo(sx - 44, sy); ctx.lineTo(sx + 44, sy);
+  ctx.lineTo(sx + 58, by); ctx.lineTo(sx - 30, by);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
+  ctx.strokeStyle = hair(0.42); ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) {
+    const f = i / 6;
+    ctx.beginPath();
+    ctx.moveTo(sx - 44 + 14 * f, sy + (by - sy) * f);
+    ctx.lineTo(sx + 44 - 14 * f, sy + (by - sy) * f);
+    ctx.stroke();
+  }
+  // base datum
+  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W * 0.06, by + 10); ctx.lineTo(W * 0.94, by + 10); ctx.stroke();
+  for (let x = W * 0.06; x < W * 0.94; x += 16) {
+    ctx.beginPath(); ctx.moveTo(x, by + 10); ctx.lineTo(x - 7, by + 19); ctx.stroke();
+  }
 
   /* ---- lower half: external winding */
   ctx.save();
   kryosLayers(ctx, x0, x1, cy, R);
   ctx.clip();
-  ctx.fillStyle = 'rgba(150,172,205,0.10)';
+  ctx.fillStyle = 'rgba(9,13,19,0.97)';
   ctx.fillRect(0, cy, W, H - cy);
   for (let k = -H; k < W + H; k += 20) {
     ctx.strokeStyle = hair(0.13); ctx.lineWidth = 1;
@@ -591,7 +616,7 @@ function drawKryos(ctx, W, H) {
   ctx.fillStyle = 'rgba(10,14,21,0.92)';
   ctx.fillRect(0, 0, W, cy);
   const bands = [
-    { w: 30, c: 'rgba(96,120,152,0.40)', dash: [2, 4] },   // multilayer insulation
+    { w: 30, c: 'rgba(96,120,152,0.40)', dash: [7, 3] },   // multilayer insulation
     { w: 18, c: 'rgba(176,198,228,0.50)' },                // composite overwrap
     { w: 5, c: 'rgba(120,180,235,0.85)' },                 // liner
   ];
@@ -659,29 +684,6 @@ function drawKryos(ctx, W, H) {
   ctx.stroke();
   ctx.beginPath(); ctx.moveTo(vx, vy - 74); ctx.lineTo(vx, rvY + 11); ctx.stroke();
 
-  /* ---- support skirt */
-  const sx = x0 - R * 0.30, sy = cy + R * 0.92, by = cy + R + 54;
-  ctx.beginPath();
-  ctx.moveTo(sx - 26, sy - 6); ctx.lineTo(sx + 30, sy - 6);
-  ctx.lineTo(sx + 44, by); ctx.lineTo(sx - 12, by);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(150,172,205,0.12)'; ctx.fill();
-  ctx.strokeStyle = hair(0.45); ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.strokeStyle = hair(0.18); ctx.lineWidth = 1;
-  for (let i = 1; i < 5; i++) {
-    const f = i / 5;
-    ctx.beginPath();
-    ctx.moveTo(sx - 26 + 56 * f * 0.55, sy - 6 + (by - sy) * f);
-    ctx.lineTo(sx + 30 - 56 * f * 0.55, sy - 6 + (by - sy) * f);
-    ctx.stroke();
-  }
-  // base datum
-  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(W * 0.10, by + 8); ctx.lineTo(W * 0.90, by + 8); ctx.stroke();
-  for (let x = W * 0.10; x < W * 0.90; x += 18) {
-    ctx.beginPath(); ctx.moveTo(x, by + 8); ctx.lineTo(x - 7, by + 17); ctx.stroke();
-  }
-
   /* ---- heat leak arrows */
   const arrow = (x, y, len) => {
     ctx.strokeStyle = 'rgba(255,150,110,0.75)'; ctx.lineWidth = 1.3;
@@ -695,7 +697,7 @@ function drawKryos(ctx, W, H) {
   arrow(x0 + (x1 - x0) * 0.82, cy - R - 6, 30);
 
   /* ---- dimensions */
-  const dimY = cy - R - 78;
+  const dimY = cy - R - 62;
   ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x0 - R * 0.44, dimY); ctx.lineTo(x1 + R * 0.44, dimY);
@@ -713,7 +715,7 @@ function drawKryos(ctx, W, H) {
   label('Ø', dx + 8, cy + 4, 0.42, 'left');
 
   /* ---- wall detail */
-  const bx = W * 0.06, byy = H * 0.70, bw = W * 0.20;
+  const bx = W * 0.06, byy = H * 0.79, bw = W * 0.13;
   const rows = [
     ['MLI', 0.34, 'rgba(96,120,152,0.40)'],
     ['CFRP', 0.46, 'rgba(176,198,228,0.50)'],
@@ -725,6 +727,19 @@ function drawKryos(ctx, W, H) {
     ctx.fillStyle = c; ctx.fillRect(bx, y, bw, 12);
     ctx.strokeStyle = hair(0.22); ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, 11);
     label(nm, bx + bw + 8, y + 9, 0.5, 'left', 9);
+  });
+
+  /* ---- heat leak legend */
+  const lx = W * 0.58, ly = H * 0.775;
+  label('HEAT LEAK PATHS', lx, ly - 16, 0.42, 'left', 9);
+  [['CONDUCTION · SUPPORTS', 0], ['RADIATION · INSULATION', 1], ['PENETRATION · VENT', 2]].forEach(([t], i) => {
+    const y = ly + i * 18;
+    ctx.strokeStyle = 'rgba(255,150,110,0.6)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(lx, y - 4); ctx.lineTo(lx + 18, y - 4); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(lx + 18, y - 8); ctx.lineTo(lx + 22, y - 4); ctx.lineTo(lx + 18, y);
+    ctx.stroke();
+    label(t, lx + 30, y, 0.5, 'left', 9);
   });
 
   /* ---- margin annotation, same register as the swarm plate */
@@ -762,11 +777,11 @@ function drawKryosM(ctx, W, H) {
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, W, H);
 
-  const x0 = 96, x1 = 300, cy = 190, R = 62;
+  const x0 = 88, x1 = 312, cy = 215, R = 84;
   ctx.save();
   kryosLayers(ctx, x0, x1, cy, R);
   ctx.clip();
-  ctx.fillStyle = 'rgba(150,172,205,0.10)';
+  ctx.fillStyle = 'rgba(9,13,19,0.97)';
   ctx.fillRect(0, cy, W, H - cy);
   for (let k = -H; k < W + H; k += 14) {
     ctx.strokeStyle = hair(0.13); ctx.lineWidth = 0.8;
@@ -828,19 +843,25 @@ function drawKryosM(ctx, W, H) {
 
   // one row of three labels under the drawing
   const rows = [
-    ['OVERWRAP', 'pressure in the composite'],
-    ['LINER', 'permeation barrier'],
-    ['INSULATION', 'resistance to ambient'],
+    ['OVERWRAP', 'pressure in the composite', [(x0 + x1) / 2, cy - R * 0.55]],
+    ['LINER', 'permeation barrier', [x0 + (x1 - x0) * 0.30, cy + R * 0.35]],
+    ['INSULATION', 'resistance to ambient', [x0 + (x1 - x0) * 0.62, cy - R + 4]],
   ];
-  rows.forEach(([a, b], i) => {
-    const y = 320 + i * 54;
+  rows.forEach(([a, b, pt], i) => {
+    const y = 348 + i * 54;
+    ctx.strokeStyle = hair(0.34); ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(pt[0], pt[1]); ctx.lineTo(26, y + 4); ctx.stroke();
+    ctx.fillStyle = hair(0.9);
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.8, 0, 7); ctx.fill();
     ctx.strokeStyle = hair(0.18); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(26, y + 8); ctx.lineTo(W - 26, y + 8); ctx.stroke();
     label(a, 26, y, 0.82, 'left', 9);
     label(b, 26, y + 22, 0.5, 'left', 9);
   });
 
-  label('RELIEF PATH · BOIL-OFF', W - 26, 300, 0.55, 'right', 9);
+  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(vx, vy - 48); ctx.lineTo(W - 26, 300 - 4); ctx.stroke();
+  label('RELIEF PATH · BOIL-OFF', W - 26, 300, 0.62, 'right', 9);
   return [
     { id: 'overwrap', x: (x0 + x1) / 2, y: cy - R * 0.5 },
     { id: 'liner', x: (x0 + x1) / 2, y: cy + R * 0.3 },
@@ -851,11 +872,13 @@ function drawKryosM(ctx, W, H) {
   ];
 }
 
-const kryosOut = readout(document.getElementById('kryos-read'));
-if (kryosOut) {
+const kryosEl = document.getElementById('kryos-canvas');
+const kryosRead = document.getElementById('kryos-read');
+if (kryosEl && kryosRead) {
+  const kryosOut = readout(kryosRead);
   let kryosAnchors = [];
   plate(
-    document.getElementById('kryos-canvas'),
+    kryosEl,
     {
       desk: { W: 1200, H: 672, draw: (c, w, h) => { kryosAnchors = drawKryos(c, w, h); }, regions: () => kryosAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
       mob: { W: 400, H: 560, draw: (c, w, h) => { kryosAnchors = drawKryosM(c, w, h); }, regions: () => kryosAnchors.map((a) => ({ id: a.id, x: a.x - 16, y: a.y - 16, w: 32, h: 32 })) },
