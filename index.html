@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=aimc3">
+<link rel="stylesheet" href="./style.css?v=links1">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
   <a href="#hv"><em>KERAUNOS-2c</em>600V eVTOL UAV</a>
   <a href="#kryos"><em>KRYOS-5c</em>CFRP tank</a>
   <a href="#hestia"><em>HESTIA-3d</em>Companion robot</a>
-  <a href="#slam"><em>SKOPOS-2a</em>Aerial survey</a>
+  <a href="#slam"><em>SKOPOS-2a</em>Autonomous UAV SLAM</a>
   <a href="#mentors">Referrals</a>
 </nav>
 
@@ -53,8 +53,7 @@
   <section id="aimc">
     <div class="wrap">
       <p class="epithet">MNEMOSYNE-4b</p>
-      <h2>AIMC</h2>
-      <a class="repo" href="https://github.com/anshulkrishnaswamy/AIMC-project">GitHub <span aria-hidden="true">↗</span></a>
+      <h2><a class="title-link" href="https://github.com/anshulkrishnaswamy/AIMC-project">AIMC</a></h2>
       <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path, which is the point.</p>
       <div class="plate">
         <canvas id="aimc-canvas" aria-label="Memristor crossbar array with row drivers, sense amplifiers and a single cell in section"></canvas>
@@ -67,7 +66,7 @@
   <section id="hv">
     <div class="wrap">
       <p class="epithet">KERAUNOS-2c</p>
-      <h2>600V eVTOL UAV</h2>
+      <h2><a class="title-link" href="https://www.pravaig.com/">600V eVTOL UAV</a></h2>
       <p class="lede">A 600 V pack for a VTOL drone, drawn as the path that actually closes: modules into precharge, contactors, fuse and shunt, with the BMS watching all of it and a shared-inductor balancer that moves charge instead of burning it. The binding constraint is thermal margin at VTOL discharge rates, and every other choice in the pack is made against it.</p>
       <div class="plate">
         <canvas id="hv-canvas" aria-label="High-voltage battery pack schematic with contactors, precharge, fuse, shunt, BMS, balancer and a CDC profile"></canvas>
@@ -80,7 +79,7 @@
   <section id="kryos">
     <div class="wrap">
       <p class="epithet">KRYOS-5c</p>
-      <h2>CFRP tank</h2>
+      <h2><a class="title-link" href="https://onnesaerospace.com/">CFRP tank</a></h2>
       <p class="lede">A composite-overwrapped vessel for a cryogen, drawn as the argument it actually is. The overwrap carries the pressure, the liner stops the fluid permeating out, and the insulation holds ambient away from it, and every one of those three is bought at the expense of the other two: wall thickness adds conduction path, insulation adds mass and diameter, and the relief path that keeps the tank safe is a hole in the insulation by definition. What the tank is for is thermodynamic, so the calculation that governs it is the cycle: how much cold the fluid is worth, and how fast heat leak takes it away as boil-off.</p>
       <p class="pending">Engagement detail — to be added.</p>
       <div class="plate">
@@ -94,7 +93,7 @@
   <section id="hestia">
     <div class="wrap">
       <p class="epithet">HESTIA-3d</p>
-      <h2>Companion robot</h2>
+      <h2><a class="title-link" href="https://machanirobotics.com/">Companion robot</a></h2>
       <p class="lede">A three-axis machine for elder care centres, on a chassis that carries its own compute. The requirement that shapes it is not mechanical: the speech of the people it sits with is inferred on the device and does not leave the room, because that is what makes it deployable where it is meant to be. Everything downstream follows from that one constraint. A model small enough to share unified memory with the operating system, a pipeline that streams instead of waiting for a finished sentence, and a service layer that moves audio and state between the model and the hardware with no network in the path. The cost is latency, and the latency is bought back in the runtime: captured CUDA graphs, weights offloaded to the CPU, quantized models, and a chain built to emit its first audio frame as early as the first tokens allow.</p>
       <div class="plate">
         <canvas id="hestia-canvas" aria-label="Three-revolute-axis machine: base turret, two links, head with microphone aperture, and the compute bay carrying an NVIDIA Jetson Orin and an ESP32 inside the device boundary"></canvas>
@@ -112,7 +111,7 @@
   <section id="slam">
     <div class="wrap">
       <p class="epithet">SKOPOS-2a</p>
-      <h2>Aerial survey</h2>
+      <h2>Autonomous UAV SLAM</h2>
       <p class="lede">One aircraft, one camera, no ranging sensor. The mission is five passes over a site: two nadir at 25 m and 40 m, three oblique at 35 degrees from three headings, at 0.70 to 0.75 frame overlap. The aircraft collects and the reconstruction runs afterwards, and the pose that every frame is placed by comes from a Kalman filter over a 20 Hz inertial stream, GNSS at 1 Hz with 1.5 m accuracy, a barometer and visual odometry. The whole mission is 318 s across 636 ticks; 177 frames are carried into the reconstruction, which finishes in 8 s on one core.</p>
       <p class="lede">The output changed shape. A lattice of cubes was replaced by a column mesh with vertical faces: 168,272 vertices, 42,068 faces of which 14,417 are vertical, 4.83 MB written in 0.4 s. Vertical faces are what make the file an architectural deliverable, and they exist only where the oblique passes saw the wall. The pose estimate is where this pipeline is still open, and the repository states it plainly: adding visual odometry to the filter makes the estimate worse rather than better, 15.01 m mean and 48.66 m maximum against 1.31 m and 3.20 m on the same seed. A nadir view of near-planar ground is degenerate for the eight-point algorithm, the translation sign needs the GNSS to disambiguate it, and the scale comes from the estimate it was meant to correct. On both seeds the mission does not complete.</p>
       <div class="plate space">
@@ -170,7 +169,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=aimc3"></script>
-<script src="./sections.js?v=aimc3"></script>
+<script src="./app.js?v=links1"></script>
+<script src="./sections.js?v=links1"></script>
 </body>
 </html>
