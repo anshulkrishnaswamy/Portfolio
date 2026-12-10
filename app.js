@@ -98,37 +98,43 @@ const hair = (a) => `rgba(233,236,242,${a})`;
 })();
 
 /* ------------------------------------------------------------------ plates */
-function plate(canvas, drawFn, regions, onPick) {
+function plate(canvas, variants, onPick) {
   const ctx = canvas.getContext('2d');
-  // One fixed drawing space, scaled by CSS. No measuring, no dpr maths, nothing
-  // that can come back zero before layout.
-  const DW = 1200;
-  const DH = 672;
+  let cur = null;
+
+  function pick() {
+    return (canvas.clientWidth && canvas.clientWidth < 640) ? variants.mob : variants.desk;
+  }
 
   function paint() {
-    canvas.width = DW;
-    canvas.height = DH;
+    const v = pick();
+    cur = v;
+    if (canvas.width !== v.W || canvas.height !== v.H) {
+      canvas.width = v.W;
+      canvas.height = v.H;
+    }
+    canvas.style.aspectRatio = v.W + ' / ' + v.H;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, DW, DH);
+    ctx.clearRect(0, 0, v.W, v.H);
     try {
-      drawFn(ctx, DW, DH);
+      v.draw(ctx, v.W, v.H);
     } catch (err) {
       ctx.fillStyle = '#ff6b6b';
-      ctx.font = '14px monospace';
-      ctx.fillText('draw error: ' + err.message, 20, 30);
+      ctx.font = '13px monospace';
+      ctx.fillText('draw error: ' + err.message, 16, 26);
     }
   }
 
   canvas.addEventListener('click', (e) => {
+    const v = cur || pick();
     const r = canvas.getBoundingClientRect();
-    const k = DW / r.width;
+    const k = v.W / r.width;
     const x = (e.clientX - r.left) * k;
     const y = (e.clientY - r.top) * k;
     let best = null, bestD = Infinity;
-    for (const g of regions(DW, DH)) {
-      const cx = g.x + g.w / 2, cy = g.y + g.h / 2;
+    for (const g of v.regions(v.W, v.H)) {
       const inside = x >= g.x - 8 && x <= g.x + g.w + 8 && y >= g.y - 8 && y <= g.y + g.h + 8;
-      const d = Math.hypot(x - cx, y - cy);
+      const d = Math.hypot(x - (g.x + g.w / 2), y - (g.y + g.h / 2));
       if (inside && d < bestD) { best = g; bestD = d; }
     }
     if (best) onPick(best.id);
@@ -136,6 +142,15 @@ function plate(canvas, drawFn, regions, onPick) {
 
   paint();
   document.fonts?.ready.then(paint);
+  let lastMode = canvas.clientWidth < 640;
+  let t = 0;
+  addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const mode = canvas.clientWidth < 640;
+      if (mode !== lastMode) { lastMode = mode; paint(); }
+    }, 120);
+  });
 }
 
 /* ------------------------------------------------------------------ AIMC */
@@ -470,6 +485,192 @@ function drawHV(ctx, W, H) {
   label('CURRENT', tx + tw - 6, ty + th - 8, 0.34, 'right');
 }
 
+/* ------------------------------------------------------- mobile plates */
+function drawAimcM(ctx, W, H) {
+  ctx.fillStyle = '#05070c';
+  ctx.fillRect(0, 0, W, H);
+  const mono = (px, a) => { ctx.fillStyle = hair(a); ctx.font = `500 ${px}px "GT America", system-ui, sans-serif`; };
+
+  const left = 62, right = W - 26, top = 62, bot = 330;
+  const cols = 12, rows = 8;
+  const cw = (right - left) / cols, ch = (bot - top) / rows;
+
+  for (let r = 0; r < rows; r++) {
+    const y = top + r * ch + ch / 2;
+    ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left - 26, y); ctx.lineTo(left, y); ctx.stroke();
+    ctx.fillStyle = '#0b0f16'; ctx.strokeStyle = hair(0.3);
+    ctx.beginPath(); ctx.rect(left - 46, y - ch * 0.3, 20, ch * 0.6); ctx.fill(); ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(16, top + (bot - top) / 2);
+  ctx.rotate(-Math.PI / 2);
+  mono(11, 0.5); ctx.textAlign = 'center';
+  ctx.fillText('ROW DRIVERS · ADC', 0, 0);
+  ctx.restore();
+
+  for (let cI = 0; cI < cols; cI++) {
+    const x = left + cI * cw + cw / 2;
+    ctx.strokeStyle = hair(0.2);
+    ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, bot + 16); ctx.stroke();
+    ctx.fillStyle = '#0b0f16'; ctx.strokeStyle = hair(0.3);
+    ctx.beginPath(); ctx.rect(x - cw * 0.32, bot + 16, cw * 0.64, 16); ctx.fill(); ctx.stroke();
+  }
+  mono(11, 0.5); ctx.textAlign = 'center';
+  ctx.fillText('SENSE AMPS · DAC · OUT', (left + right) / 2, bot + 50);
+
+  for (let r = 0; r < rows; r++) {
+    for (let cI = 0; cI < cols; cI++) {
+      const x = left + cI * cw + cw / 2;
+      const y = top + r * ch + ch / 2;
+      const g = (Math.sin(r * 1.7 + cI * 0.9) + Math.cos(cI * 0.6 - r * 0.4) + 2) / 4;
+      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.62})`;
+      ctx.beginPath(); ctx.arc(x, y, 1.4 + g * 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.strokeStyle = hair(0.1); ctx.strokeRect(left, top, right - left, bot - top);
+  mono(10, 0.34); ctx.textAlign = 'left';
+  ctx.fillText('32 × 16 CROSSBAR', left, top - 12);
+
+  // one cell, magnified
+  const mx = 34, my = 412, mw = 132, mh = 112;
+  ctx.strokeStyle = hair(0.24);
+  ctx.beginPath(); ctx.moveTo(right - cw, bot); ctx.lineTo(mx + mw, my + 14); ctx.stroke();
+  const layers = ['TiN', 'HfO2', 'TiN', 'Pt'];
+  for (let i = 0; i < layers.length; i++) {
+    const y = my + (mh / layers.length) * i;
+    ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.16)' : 'rgba(233,236,242,0.06)';
+    ctx.fillRect(mx, y, mw, mh / layers.length - 3);
+    ctx.strokeStyle = hair(0.2);
+    ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 3);
+    mono(12, 0.46); ctx.textAlign = 'left';
+    ctx.fillText(layers[i], mx + mw + 10, y + mh / layers.length * 0.66);
+  }
+  mono(11, 0.4); ctx.textAlign = 'left';
+  ctx.fillText('ONE CELL', mx, my - 10);
+
+  // I-V
+  const gx = 232, gy = 432, gw = 138, gh = 92;
+  ctx.strokeStyle = hair(0.18);
+  ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh); ctx.stroke();
+  ctx.strokeStyle = hair(0.5);
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    const x = gx + u * gw;
+    const y = gy + gh - (Math.tanh((u - 0.5) * 3.4) * 0.5 + 0.5) * gh;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  mono(11, 0.4); ctx.textAlign = 'left';
+  ctx.fillText('I-V, ONE DEVICE', gx, gy - 10);
+}
+
+function drawHVM(ctx, W, H) {
+  ctx.fillStyle = '#05070c';
+  ctx.fillRect(0, 0, W, H);
+  const mono = (px, a, align = 'left') => {
+    ctx.fillStyle = hair(a); ctx.font = `500 ${px}px "GT America", system-ui, sans-serif`; ctx.textAlign = align;
+  };
+
+  // bus + 2x2 modules
+  ctx.strokeStyle = hair(0.34); ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(26, 34); ctx.lineTo(W - 26, 34); ctx.stroke();
+  mono(11, 0.5); ctx.fillText('HV+ 600 V DC', 26, 26);
+
+  const modW = 168, modH = 60, gapX = 12, gapY = 10;
+  for (let m = 0; m < 4; m++) {
+    const x = 26 + (m % 2) * (modW + gapX);
+    const y = 52 + Math.floor(m / 2) * (modH + gapY);
+    ctx.fillStyle = 'rgba(233,236,242,0.045)';
+    ctx.fillRect(x, y, modW, modH);
+    ctx.strokeStyle = hair(0.26); ctx.strokeRect(x + 0.5, y + 0.5, modW - 1, modH - 1);
+    for (let gI = 0; gI < 6; gI++) {
+      ctx.fillStyle = 'rgba(233,236,242,0.10)';
+      ctx.fillRect(x + modW * (0.12 + gI * 0.14), y + modH * 0.24, modW * 0.09, modH * 0.48);
+    }
+    mono(10, 0.34); ctx.fillText(`MODULE ${m + 1}`, x + 5, y - 6);
+    mono(10, 0.24, 'right'); ctx.fillText('12s', x + modW - 5, y - 6);
+  }
+
+  // the HV path, one row per element
+  mono(11, 0.44); ctx.fillText('THE PATH TO THE INVERTER', 26, 208);
+  const items = ['FUSE', 'K1 MAIN', 'R PRE', 'K2 PRE', 'SHUNT'];
+  items.forEach((name, i) => {
+    const y = 218 + i * 30;
+    ctx.fillStyle = '#0a0d13'; ctx.strokeStyle = hair(0.28);
+    ctx.beginPath(); ctx.rect(26, y, W - 52, 24); ctx.fill(); ctx.stroke();
+    mono(11, 0.5); ctx.fillText(name, 38, y + 16);
+    mono(10, 0.26, 'right'); ctx.fillText(i < 4 ? '→' : 'DC', W - 38, y + 16);
+  });
+  mono(10, 0.34); ctx.fillText('TO INVERTER', 26, 218 + 5 * 30 + 14);
+
+  // BMS and balancer side by side
+  const bmsY = 420, bmsH = 66;
+  ctx.fillStyle = 'rgba(233,236,242,0.05)'; ctx.fillRect(26, bmsY, 152, bmsH);
+  ctx.strokeStyle = hair(0.26); ctx.strokeRect(26.5, bmsY + 0.5, 151, bmsH - 1);
+  mono(11, 0.5); ctx.fillText('foxBMS · STM32', 36, bmsY + 24);
+  mono(10, 0.32); ctx.fillText('balancing', 36, bmsY + 42);
+  mono(10, 0.32); ctx.fillText('thermal limits', 36, bmsY + 57);
+
+  const sx = 190, sw = W - 26 - 190;
+  ctx.strokeStyle = hair(0.3); ctx.strokeRect(sx + 0.5, bmsY + 0.5, sw - 1, bmsH - 1);
+  mono(10, 0.42); ctx.fillText('ACTIVE BALANCER', sx + 8, bmsY - 6);
+  for (let i = 0; i < 2; i++) {
+    const x = sx + 22 + i * 34;
+    ctx.strokeStyle = hair(0.4);
+    ctx.beginPath();
+    ctx.moveTo(x, bmsY + 22); ctx.lineTo(x, bmsY + 48);
+    ctx.moveTo(x - 6, bmsY + 28); ctx.lineTo(x + 6, bmsY + 28);
+    ctx.moveTo(x - 4, bmsY + 38); ctx.lineTo(x + 4, bmsY + 38);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = hair(0.55);
+  ctx.beginPath();
+  for (let i = 0; i <= 34; i++) {
+    const u = i / 34;
+    const x = sx + 74 + u * 46;
+    const y = bmsY + 34 + Math.sin(u * Math.PI * 6) * 5;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  mono(11, 0.5); ctx.fillText('L', sx + 124, bmsY + 38);
+  mono(9, 0.3); ctx.fillText('ONE INDUCTOR', sx + 8, bmsY + 58);
+
+  // CDC trace
+  const tx = 26, ty = 512, tw = W - 52, th = 100;
+  ctx.strokeStyle = hair(0.14); ctx.strokeRect(tx + 0.5, ty + 0.5, tw, th);
+  mono(11, 0.44); ctx.fillText('CDC PROFILE · ONE CYCLE', tx, ty - 8);
+  const pts = [];
+  for (let i = 0; i <= 160; i++) {
+    const u = i / 160;
+    let v;
+    if (u < 0.05) v = u / 0.05;
+    else if (u < 0.42) v = 1;
+    else if (u < 0.50) v = 0;
+    else if (u < 0.62) v = -0.85;
+    else if (u < 0.92) v = -0.85;
+    else v = 0;
+    pts.push([tx + 8 + u * (tw - 16), ty + th / 2 - v * (th * 0.36)]);
+  }
+  ctx.strokeStyle = hair(0.6);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(150,196,255,0.5)';
+  ctx.beginPath();
+  for (let i = 0; i <= 160; i++) {
+    const u = i / 160;
+    const v = u < 0.5 ? 0.25 + u * 0.9 : 0.7 - (u - 0.5) * 1.05;
+    const x = tx + 8 + u * (tw - 16);
+    const y = ty + th / 2 - v * (th * 0.36);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  mono(10, 0.34, 'right'); ctx.fillText('VOLTAGE', tx + tw - 8, ty + 16);
+  mono(10, 0.34, 'right'); ctx.fillText('CURRENT', tx + tw - 8, ty + th - 10);
+}
+
 /* ------------------------------------------------------------------ holograms */
 const MENTORS = [
   {
@@ -631,33 +832,53 @@ function readout(el) {
 }
 
 const aimcOut = readout(document.getElementById('aimc-read'));
+const aimcRegionsDesk = (W, H) => {
+  const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
+  return [
+    { id: 'array', x: left, y: top, w: right - left, h: bot - top },
+    { id: 'adc', x: 0, y: top, w: left, h: bot - top },
+    { id: 'dac', x: left, y: bot, w: right - left, h: H * 0.2 },
+    { id: 'cell', x: W * 0.80, y: H * 0.26, w: W * 0.17, h: H * 0.42 },
+    { id: 'model', x: W * 0.80, y: H * 0.70, w: W * 0.17, h: H * 0.2 },
+  ];
+};
+const aimcRegionsMob = (W, H) => [
+  { id: 'array', x: 62, y: 62, w: W - 88, h: 268 },
+  { id: 'adc', x: 0, y: 62, w: 62, h: 268 },
+  { id: 'dac', x: 62, y: 330, w: W - 88, h: 54 },
+  { id: 'cell', x: 28, y: 400, w: 168, h: 126 },
+  { id: 'model', x: 226, y: 400, w: 150, h: 126 },
+];
 plate(
   document.getElementById('aimc-canvas'),
-  drawAimc,
-  (W, H) => {
-    const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
-    return [
-      { id: 'array', x: left, y: top, w: right - left, h: bot - top },
-      { id: 'adc', x: 0, y: top, w: left, h: bot - top },
-      { id: 'dac', x: left, y: bot, w: right - left, h: H * 0.2 },
-      { id: 'cell', x: W * 0.80, y: H * 0.26, w: W * 0.17, h: H * 0.42 },
-      { id: 'model', x: W * 0.80, y: H * 0.70, w: W * 0.17, h: H * 0.2 },
-    ];
+  {
+    desk: { W: 1200, H: 672, draw: drawAimc, regions: aimcRegionsDesk },
+    mob: { W: 400, H: 560, draw: drawAimcM, regions: aimcRegionsMob },
   },
   (id) => aimcOut.show(AIMC[id]),
 );
 
 const hvOut = readout(document.getElementById('hv-read'));
+const hvRegionsDesk = (W, H) => [
+  { id: 'pack', x: W * 0.05, y: H * 0.14, w: W * 0.65, h: H * 0.22 },
+  { id: 'safety', x: W * 0.72, y: H * 0.14, w: W * 0.16, h: H * 0.60 },
+  { id: 'bms', x: W * 0.05, y: H * 0.48, w: W * 0.22, h: H * 0.15 },
+  { id: 'balancer', x: W * 0.39, y: H * 0.54, w: W * 0.24, h: H * 0.19 },
+  { id: 'cdc', x: W * 0.05, y: H * 0.76, w: W * 0.46, h: H * 0.18 },
+];
+const hvRegionsMob = (W, H) => [
+  { id: 'pack', x: 26, y: 44, w: W - 52, h: 132 },
+  { id: 'safety', x: 26, y: 196, w: W - 52, h: 186 },
+  { id: 'bms', x: 26, y: 412, w: 152, h: 80 },
+  { id: 'balancer', x: 186, y: 412, w: W - 212, h: 80 },
+  { id: 'cdc', x: 26, y: 500, w: W - 52, h: 118 },
+];
 plate(
   document.getElementById('hv-canvas'),
-  drawHV,
-  (W, H) => [
-    { id: 'pack', x: W * 0.05, y: H * 0.14, w: W * 0.65, h: H * 0.22 },
-    { id: 'safety', x: W * 0.72, y: H * 0.14, w: W * 0.16, h: H * 0.60 },
-    { id: 'bms', x: W * 0.05, y: H * 0.48, w: W * 0.22, h: H * 0.15 },
-    { id: 'balancer', x: W * 0.39, y: H * 0.54, w: W * 0.24, h: H * 0.19 },
-    { id: 'cdc', x: W * 0.05, y: H * 0.76, w: W * 0.46, h: H * 0.18 },
-  ],
+  {
+    desk: { W: 1200, H: 672, draw: drawHV, regions: hvRegionsDesk },
+    mob: { W: 400, H: 650, draw: drawHVM, regions: hvRegionsMob },
+  },
   (id) => hvOut.show(HV[id]),
 );
 
