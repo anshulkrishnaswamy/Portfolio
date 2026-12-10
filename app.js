@@ -632,7 +632,7 @@ function readout(el) {
 
 const aimcOut = readout(document.getElementById('aimc-read'));
 plate(
-  document.getElementById('aimc'),
+  document.getElementById('aimc-canvas'),
   drawAimc,
   (W, H) => {
     const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
@@ -649,7 +649,7 @@ plate(
 
 const hvOut = readout(document.getElementById('hv-read'));
 plate(
-  document.getElementById('hv'),
+  document.getElementById('hv-canvas'),
   drawHV,
   (W, H) => [
     { id: 'pack', x: W * 0.05, y: H * 0.14, w: W * 0.65, h: H * 0.22 },
