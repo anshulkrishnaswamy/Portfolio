@@ -294,7 +294,7 @@ function drawAimc(ctx, W, H) {
   ctx.moveTo(right, top + ch * 1.5);
   ctx.lineTo(mx, my + mh * 0.45);
   ctx.stroke();
-  const layers = ['TiN', 'HfO2', 'TiN', 'Pt'];
+  const layers = ['TOP ELECTRODE', 'OXIDE', 'BOTTOM ELECTRODE', 'SUBSTRATE'];
   for (let i = 0; i < layers.length; i++) {
     const y = my + (mh / layers.length) * i;
     ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.14)' : 'rgba(233,236,242,0.05)';
@@ -580,7 +580,7 @@ function drawAimcM(ctx, W, H) {
   const mx = 34, my = 412, mw = 132, mh = 112;
   ctx.strokeStyle = hair(0.24);
   ctx.beginPath(); ctx.moveTo(right - cw, bot); ctx.lineTo(mx + mw, my + 14); ctx.stroke();
-  const layers = ['TiN', 'HfO2', 'TiN', 'Pt'];
+  const layers = ['TOP ELECTRODE', 'OXIDE', 'BOTTOM ELECTRODE', 'SUBSTRATE'];
   for (let i = 0; i < layers.length; i++) {
     const y = my + (mh / layers.length) * i;
     ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.16)' : 'rgba(233,236,242,0.06)';
