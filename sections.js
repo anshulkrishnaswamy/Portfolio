@@ -661,10 +661,17 @@ function drawSequence(ctx, W, H, t, mobile) {
   const cy0 = L.padY - stages[0][2] - stages[1][2] - stages[2][2] / 2;
   ctx.strokeStyle = hair(0.3); ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(L.cx - stages[2][0] / 2 - 4, cy0);
-  ctx.lineTo(L.cx - (mobile ? 110 : 210), cy0);
-  ctx.stroke();
-  label('CRYOGENIC STAGE', L.cx - (mobile ? 114 : 214), cy0 - 6, 0.6, 'right', mobile ? 7 : 9);
+  if (mobile) {
+    ctx.moveTo(L.cx + stages[2][0] / 2 + 2, cy0 - 18);
+    ctx.lineTo(206, cy0 - 40);
+    ctx.stroke();
+    label('CRYOGENIC STAGE', 206, cy0 - 44, 0.6, 'right', 7);
+  } else {
+    ctx.moveTo(L.cx - stages[2][0] / 2 - 4, cy0);
+    ctx.lineTo(L.cx - 210, cy0);
+    ctx.stroke();
+    label('CRYOGENIC STAGE', L.cx - 214, cy0 - 6, 0.6, 'right', 9);
+  }
 
   /* traces */
   const T = L.trace;
