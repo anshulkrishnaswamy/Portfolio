@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=pack24">
+<link rel="stylesheet" href="./style.css?v=pack25">
 </head>
 <body>
 
@@ -118,11 +118,12 @@
       <p class="epithet">HESTIA-3d</p>
       <h2><a class="title-link" href="https://machanirobotics.com/">Companion robot</a></h2>
       <p class="lede">A three-axis machine for elder care centres, on a chassis that carries its own compute. The requirement that shapes it is not mechanical: the speech of the people it sits with is inferred on the device and does not leave the room, because that is what makes it deployable where it is meant to be. Everything downstream follows from that one constraint. A model small enough to share unified memory with the operating system, a pipeline that streams instead of waiting for a finished sentence, and a service layer that moves audio and state between the model and the hardware with no network in the path. The cost is latency, and the latency is bought back in the runtime: captured CUDA graphs, weights offloaded to the CPU, quantized models, and a chain built to emit its first audio frame as early as the first tokens allow.</p>
-      <div class="plate">
-        <canvas id="hestia-canvas" aria-label="Three-revolute-axis machine: base turret, two links, head with microphone aperture, and the compute bay carrying an NVIDIA Jetson Orin and an ESP32 inside the device boundary"></canvas>
-        <div class="plate-bar"><span>Three-axis chain · compute bay</span><span>Orin · ESP32 · Rust / Go</span></div>
-      </div>
       <div class="readout" id="hestia-read"></div>
+      <div class="plate">
+        <canvas id="chain-canvas" aria-label="Speech-to-speech pipeline inside the device boundary: microphone, streaming speech recognition, language model with CPU offload and quantization, streaming synthesis, speaker, and the interval from end of speech to first audio marked as TTFA"></canvas>
+        <div class="plate-bar"><span>Speech to speech · device budget</span><span>CUDA graphs · quantization</span></div>
+      </div>
+      <div class="readout" id="chain-read"></div>
       <div class="plate">
         <canvas id="path-canvas" aria-label="Full-duplex timing diagram on one shared time axis: the client microphone stream in the upper lane and the model output stream in the lower lane, both speech-shaped, overlapping in time, with chunk boundaries marked, the interval from a client chunk to the first model audio marked as latency, and the model output cut mid-utterance and resuming where the client speaks over it"></canvas>
         <div class="plate-bar"><span>Full duplex · streaming chunks</span><span>Illustrative timing</span></div>
@@ -197,7 +198,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=pack24"></script>
-<script src="./sections.js?v=pack24"></script>
+<script src="./app.js?v=pack25"></script>
+<script src="./sections.js?v=pack25"></script>
 </body>
 </html>

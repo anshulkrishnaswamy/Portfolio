@@ -789,6 +789,31 @@ const HESTIA = {
     b: 'All inference is computed on the device. That is the requirement the design is built around, not a preference: the speech of the people the machine sits with does not leave the room, which is what makes it deployable in a care setting.',
     arch: 'Trade-off: with no network to borrow, latency cannot be bought with more compute somewhere else. Every millisecond in the pipeline has to come out of the runtime.',
   },
+  asr: {
+    t: 'The ear',
+    b: 'Speech recognition runs streaming, emitting partial hypotheses while the person is still talking, so the language model can begin before the sentence is finished.',
+    arch: 'Constraint: partial hypotheses are wrong more often than final ones, so the rest of the pipeline has to be built to revise rather than to commit.',
+  },
+  lm: {
+    t: 'The language model',
+    b: 'Open-source models under a hundred billion parameters — Qwen 3, Kyutai, VoxCPM among them — run with quantized weights, CPU offloading and captured CUDA graphs, so the decode loop does not pay launch overhead on every token.',
+    arch: 'Trade-off: quantization buys memory and speed at the cost of accuracy, and the offload boundary is set by what the unified memory can hold at the latency the conversation allows.',
+  },
+  tts: {
+    t: 'The voice',
+    b: 'Synthesis streams: audio is emitted while the sentence is still being generated, at a rate above one second of speech per second of compute, so the voice never runs dry mid-sentence.',
+    arch: 'Constraint: streaming synthesis trades a little prosody for the delay it removes, which is the right trade for a machine that is meant to be talked over.',
+  },
+  ttfa: {
+    t: 'Time to first audio',
+    b: 'The interval between the end of the person\'s speech and the first frame of the machine\'s voice is the number that decides whether the exchange feels like conversation at all. It is the quantity the pipeline was optimised against.',
+    arch: 'Constraint: it is measured across the whole chain, so any one stage that waits for completion sets the floor for all of them.',
+  },
+  bridge: {
+    t: 'The seam',
+    b: 'Between the model and the hardware sit gRPC, HTTPS and OpenAPI services, MCP servers, and HTTP endpoints written in Go, moving audio and state across the device in real time.',
+    arch: 'Trade-off: a protocol boundary per hop keeps the services independent and adds a copy and a serialisation to every frame that crosses it.',
+  },
 };
 
 function hestiaChain(ctx, W, H, s) {
@@ -901,6 +926,128 @@ function drawHestiaM(ctx, W, H) {
     elbow: [W * 0.56, H * 0.50],
     head: [W * 0.46, H * 0.26],
   });
+}
+
+/* ---- the pipeline plate ---- */
+
+function pipeBlocks(W, H, mob) {
+  const names = ['MIC', 'ASR', 'LM', 'TTS', 'SPEAKER'];
+  if (mob) {
+    const y0 = 74, gap = 78, bw = W * 0.5, bh = 50;
+    return names.map((n, i) => ({ n, x: W * 0.14, y: y0 + i * gap, w: bw, h: bh }));
+  }
+  const bw = W * 0.135, bh = 62, gap = (W * 0.72 - bw * 5) / 4, y = H * 0.30;
+  return names.map((n, i) => ({ n, x: W * 0.14 + i * (bw + gap), y, w: bw, h: bh }));
+}
+
+function drawPath(ctx, W, H) {
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+  const B = pipeBlocks(W, H, false);
+
+  B.forEach((b, i) => {
+    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'center';
+    ctx.fillText(b.n, b.x + b.w / 2, b.y + b.h / 2 + 4);
+    if (i < B.length - 1) {
+      const x0 = b.x + b.w, x1 = B[i + 1].x, my = b.y + b.h / 2;
+      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0 + 4, my); ctx.lineTo(x1 - 8, my); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 - 8, my); ctx.lineTo(x1 - 15, my - 4); ctx.lineTo(x1 - 15, my + 4);
+      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
+    }
+  });
+
+  // TTFA track under the chain
+  const ty = H * 0.70;
+  const x0 = B[0].x + B[0].w / 2, x1 = B[4].x + B[4].w / 2;
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, ty); ctx.lineTo(x1, ty); ctx.stroke();
+  [x0, x1].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, ty - 7); ctx.lineTo(x, ty + 7); ctx.stroke(); });
+  label('END OF SPEECH', x0, ty + 26, 0.55, 'center', 9);
+  label('FIRST AUDIO', x1, ty + 26, 0.55, 'center', 9);
+  label('TTFA', x0 + (x1 - x0) * 0.27, ty - 12, 0.72, 'center', 10);
+
+  // the seam under the language model: the ESP32 and the service protocols
+  const b = B[2];
+  const bx0 = b.x + b.w / 2;
+  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+  ctx.beginPath(); ctx.moveTo(bx0, b.y + b.h + 2); ctx.lineTo(bx0, ty + 22); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = hair(0.62); ctx.font = mono(9); ctx.textAlign = 'center';
+  ctx.fillText('ESP32 · BLE / WI-FI', bx0, ty + 36);
+  ctx.fillStyle = hair(0.42); ctx.font = mono(9);
+  ctx.fillText('gRPC · HTTPS · OPENAPI · MCP', bx0, ty + 52);
+  const eb = { x: bx0, y: ty + 44 };
+
+  // boundary
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+  ctx.strokeRect(W * 0.07, H * 0.10, W * 0.86, H * 0.80);
+  ctx.setLineDash([]);
+  label('DEVICE BOUNDARY · NO EGRESS', W * 0.07 + 10, H * 0.10 - 10, 0.45, 'left', 9);
+
+  return [
+    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
+    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
+    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
+    { id: 'ttfa', x: (x0 + x1) / 2, y: ty },
+    { id: 'bridge', x: eb.x, y: eb.y },
+    { id: 'boundary', x: W * 0.07 + W * 0.86, y: H * 0.10 + H * 0.80 },
+  ];
+}
+
+function drawPathM(ctx, W, H) {
+  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
+    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+  const B = pipeBlocks(W, H, true);
+  B.forEach((b, i) => {
+    ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = i === 2 ? 'rgba(150,172,205,0.16)' : 'rgba(150,172,205,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = hair(i === 2 ? 0.55 : 0.4); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = hair(0.75); ctx.font = mono(10); ctx.textAlign = 'left';
+    ctx.fillText(b.n, b.x + 14, b.y + b.h / 2 + 4);
+    if (i < B.length - 1) {
+      const cx = b.x + b.w / 2;
+      ctx.strokeStyle = hair(0.35); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 3); ctx.lineTo(cx, b.y + b.h + 20); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, b.y + b.h + 22); ctx.lineTo(cx - 4, b.y + b.h + 15); ctx.lineTo(cx + 4, b.y + b.h + 15);
+      ctx.closePath(); ctx.fillStyle = hair(0.35); ctx.fill();
+    }
+  });
+  // TTFA beside the stack
+  const ty = B[0].y + 6, tb = B[4].y + B[4].h - 6;
+  const tx = W * 0.80;
+  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, tb); ctx.stroke();
+  [ty, tb].forEach((y) => { ctx.beginPath(); ctx.moveTo(tx - 6, y); ctx.lineTo(tx + 6, y); ctx.stroke(); });
+  ctx.save(); ctx.translate(tx + 22, (ty + tb) / 2); ctx.rotate(-Math.PI / 2);
+  label('TTFA', 0, 0, 0.7, 'center', 10); ctx.restore();
+
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
+  ctx.strokeRect(W * 0.06, 22, W * 0.88, H - 52);
+  ctx.setLineDash([]);
+  label('NO EGRESS', W * 0.06 + 10, 16, 0.45, 'left', 9);
+
+  return [
+    { id: 'asr', x: B[1].x + B[1].w / 2, y: B[1].y + B[1].h / 2 },
+    { id: 'lm', x: B[2].x + B[2].w / 2, y: B[2].y + B[2].h / 2 },
+    { id: 'tts', x: B[3].x + B[3].w / 2, y: B[3].y + B[3].h / 2 },
+    { id: 'ttfa', x: tx, y: (ty + tb) / 2 },
+    { id: 'bridge', x: B[2].x + B[2].w - 14, y: B[2].y + B[2].h / 2 },
+    { id: 'boundary', x: W * 0.06 + W * 0.88, y: H - 30 },
+  ];
 }
 
 /* ---- the full-duplex timing plate ---- */
@@ -1112,20 +1259,23 @@ function duplexBody(ctx, W, H, mob) {
 function drawDuplex(ctx, W, H) { return duplexBody(ctx, W, H, false); }
 function drawDuplexM(ctx, W, H) { return duplexBody(ctx, W, H, true); }
 
-const hestiaEl = document.getElementById('hestia-canvas');
 const hestiaRead = document.getElementById('hestia-read');
-if (hestiaEl && hestiaRead) {
-  const hestiaOut = readout(hestiaRead);
-  let hestiaAnchors = [];
+if (hestiaRead) readout(hestiaRead).show(HESTIA.bay);
+
+const chainEl = document.getElementById('chain-canvas');
+const chainRead = document.getElementById('chain-read');
+if (chainEl && chainRead) {
+  const chainOut = readout(chainRead);
+  let chainAnchors = [];
   plate(
-    hestiaEl,
+    chainEl,
     {
-      desk: { W: 1200, H: 640, draw: (c, w, h) => { hestiaAnchors = drawHestia(c, w, h); }, regions: () => hestiaAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
-      mob: { W: 400, H: 470, draw: (c, w, h) => { hestiaAnchors = drawHestiaM(c, w, h); }, regions: () => hestiaAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+      desk: { W: 1200, H: 420, draw: (c, w, h) => { chainAnchors = drawPath(c, w, h); }, regions: () => chainAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
+      mob: { W: 400, H: 520, draw: (c, w, h) => { chainAnchors = drawPathM(c, w, h); }, regions: () => chainAnchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 })) },
     },
-    (id) => hestiaOut.show(HESTIA[id]),
+    (id) => chainOut.show(HESTIA[id]),
   );
-  hestiaOut.idle();
+  chainOut.idle();
 }
 
 const pathEl = document.getElementById('path-canvas');
@@ -1345,7 +1495,7 @@ function flySkopos(canvas, out) {
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const mask = new Uint8Array(100 * 70);
   const STILL = 0.62;
-  let W = 1200, H = 660, yaw = 0.38, pitch = 0.52, drag = null, last = 0;
+  let W = 1200, H = 660, yaw = 0.30, pitch = 0.30, drag = null, last = 0;
   let mission = STILL, propPhase = 0;
 
   const rot = (p) => {
@@ -1376,8 +1526,8 @@ function flySkopos(canvas, out) {
     [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
     let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
     corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
-    const padT = mobile ? 58 : 84, padB = mobile ? 92 : 104, padX = mobile ? 12 : 34;
-    const S = 0.97 * Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
+    const padT = mobile ? 54 : 62, padB = mobile ? 88 : 96, padX = mobile ? 12 : 30;
+    const S = Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
     const ox = (W - (mxx - mnx) * S) / 2 - mnx * S;
     const oy = padT + (H - padT - padB - (mxy - mny) * S) / 2 - mny * S;
     const P = (x, y, z) => { const q = rot([x, y, z]); return [q[0] * S + ox, q[1] * S + oy, q[2]]; };
@@ -1471,7 +1621,7 @@ function flySkopos(canvas, out) {
     const heading = Math.atan2(p.to[1] - p.from[1], p.to[0] - p.from[0]);
     const bodyYaw = -heading + Math.PI / 2;
     const bodyPitch = p.kind === 'oblique' ? -0.42 : 0;
-    const SCALE = mobile ? 9.6 : 9.0;
+    const SCALE = mobile ? 14.0 : 13.0;
     const gi = Math.max(0, Math.min(SITE.nx - 1, Math.round(ax / SITE.step)));
     const gj = Math.max(0, Math.min(SITE.ny - 1, Math.round(ay / SITE.step)));
     const gz = SITE.Z(gi, gj) || 0;
@@ -1569,7 +1719,7 @@ function flySkopos(canvas, out) {
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     yaw += (e.clientX - drag.x) * 0.007;
-    pitch = Math.max(0.12, Math.min(0.96, pitch + (e.clientY - drag.y) * 0.004));
+    pitch = Math.max(0.10, Math.min(0.80, pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
     if (reduce) paint(0);
   });
