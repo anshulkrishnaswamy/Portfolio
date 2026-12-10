@@ -774,11 +774,6 @@ if (seqEl && seqRead) {
 /* ================= HESTIA — three-axis companion machine ================= */
 
 const HESTIA = {
-  axes: {
-    t: 'Three axes',
-    b: 'Three revolute joints give the machine its attention: where it faces, how far it leans in, and where it looks. Each axis is a motor, a bearing, an encoder and a control loop, so attention is a mechanical budget rather than a software one.',
-    arch: 'Constraint: every degree of freedom added for expressiveness is also a mass the base has to carry and a loop the controller has to close inside the same period.',
-  },
   bay: {
     t: 'The compute bay',
     b: 'The chassis carries the whole stack: an NVIDIA Jetson Orin with 64 GB of unified memory, and an ESP32 that owns the built-in Bluetooth and Wi-Fi. The operating system and every service on the machine were written from scratch in Rust and Go.',
@@ -815,118 +810,6 @@ const HESTIA = {
     arch: 'Trade-off: a protocol boundary per hop keeps the services independent and adds a copy and a serialisation to every frame that crosses it.',
   },
 };
-
-function hestiaChain(ctx, W, H, s) {
-  // s: geometry scalars
-  const { bx, by, bw, bh, elbow, head, baseR } = s;
-  const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
-  const label = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
-    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
-    ctx.fillText(txt, x, y);
-  };
-  ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
-
-  // ground datum
-  ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(W * 0.05, by + 14); ctx.lineTo(W * 0.95, by + 14); ctx.stroke();
-  for (let x = W * 0.05; x < W * 0.95; x += 18) {
-    ctx.beginPath(); ctx.moveTo(x, by + 14); ctx.lineTo(x - 8, by + 23); ctx.stroke();
-  }
-
-  // compute bay
-  ctx.beginPath(); ctx.rect(bx - bw / 2, by - bh, bw, bh);
-  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
-  ctx.strokeStyle = hair(0.46); ctx.lineWidth = 1.2; ctx.stroke();
-  label('ORIN', bx - bw / 2 + 14, by - bh + bh * 0.42, 0.62, 'left', 10);
-  label('ESP32', bx - bw / 2 + 14, by - bh + bh * 0.78, 0.42, 'left', 10);
-  ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(bx - bw / 2 + 14, by - bh + bh * 0.56); ctx.lineTo(bx + bw / 2 - 14, by - bh + bh * 0.56); ctx.stroke();
-
-  // base turret, seated on the bay
-  const turretY = by - bh - baseR * 0.28;
-  ctx.beginPath(); ctx.ellipse(bx, turretY, baseR, baseR * 0.28, 0, 0, 7);
-  ctx.fillStyle = 'rgba(150,172,205,0.13)'; ctx.fill();
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.3; ctx.stroke();
-
-  // axis 1: a swept arc at the turret, the same convention as the other two joints
-  ctx.strokeStyle = hair(0.42); ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(bx, turretY + 3, baseR * 0.78, baseR * 0.20, 0, 0.30, Math.PI - 0.30);
-  ctx.stroke();
-
-  // link 1
-  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 9; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(bx, turretY); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
-  ctx.strokeStyle = hair(0.14); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(bx, turretY); ctx.lineTo(elbow[0], elbow[1]); ctx.stroke();
-
-  // link 2
-  ctx.strokeStyle = hair(0.55); ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(elbow[0], elbow[1]); ctx.lineTo(head[0], head[1]); ctx.stroke();
-
-  // joint 2
-  ctx.beginPath(); ctx.arc(elbow[0], elbow[1], 13, 0, 7);
-  ctx.fillStyle = '#04060b'; ctx.fill();
-  ctx.strokeStyle = hair(0.6); ctx.lineWidth = 1.3; ctx.stroke();
-  ctx.beginPath(); ctx.arc(elbow[0], elbow[1], 21, -2.5, -0.9); ctx.strokeStyle = hair(0.4); ctx.lineWidth = 1; ctx.stroke();
-
-  // joint 3 + head
-  ctx.beginPath(); ctx.arc(head[0], head[1], 10, 0, 7);
-  ctx.fillStyle = '#04060b'; ctx.fill();
-  ctx.strokeStyle = hair(0.6); ctx.lineWidth = 1.3; ctx.stroke();
-  const hx = head[0], hy = head[1];
-  ctx.beginPath();
-  ctx.moveTo(hx - 30, hy - 16); ctx.lineTo(hx + 30, hy - 16);
-  ctx.quadraticCurveTo(hx + 40, hy - 16, hx + 40, hy - 4);
-  ctx.quadraticCurveTo(hx + 40, hy + 10, hx + 28, hy + 10);
-  ctx.lineTo(hx - 28, hy + 10);
-  ctx.quadraticCurveTo(hx - 40, hy + 10, hx - 40, hy - 4);
-  ctx.quadraticCurveTo(hx - 40, hy - 16, hx - 30, hy - 16);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
-  ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.2; ctx.stroke();
-  // mic aperture
-  for (let i = 0; i < 5; i++) {
-    ctx.beginPath(); ctx.arc(hx - 16 + i * 8, hy - 3, 1.7, 0, 7);
-    ctx.fillStyle = hair(0.5); ctx.fill();
-  }
-  // look direction
-  ctx.strokeStyle = hair(0.3); ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
-  ctx.beginPath(); ctx.moveTo(hx + 44, hy - 6); ctx.lineTo(hx + 118, hy - 22); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(hx + 44, hy + 2); ctx.lineTo(hx + 118, hy + 20); ctx.stroke();
-  ctx.setLineDash([]);
-
-  // device boundary
-  const bxx = W * 0.10, byy = H * 0.10, bww = W * 0.80, bhh = H * 0.78;
-  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
-  ctx.strokeRect(bxx, byy, bww, bhh);
-  ctx.setLineDash([]);
-  label('DEVICE BOUNDARY · NO EGRESS', bxx + 10, byy - 10, 0.45, 'left', 9);
-
-  return [
-    { id: 'axes', x: bx, y: turretY },
-    { id: 'bay', x: bx, y: by - bh / 2 },
-    { id: 'boundary', x: bxx + bww, y: byy + bhh },
-  ];
-}
-
-function drawHestia(ctx, W, H) {
-  return hestiaChain(ctx, W, H, {
-    bx: W * 0.335, by: H * 0.86, bw: 196, bh: 76,
-    baseR: 92,
-    elbow: [W * 0.605, H * 0.52],
-    head: [W * 0.525, H * 0.225],
-  });
-}
-
-function drawHestiaM(ctx, W, H) {
-  return hestiaChain(ctx, W, H, {
-    bx: W * 0.40, by: H * 0.84, bw: 118, bh: 54,
-    baseR: 54,
-    elbow: [W * 0.56, H * 0.50],
-    head: [W * 0.46, H * 0.26],
-  });
-}
 
 /* ---- the pipeline plate ---- */
 
@@ -1495,11 +1378,13 @@ function flySkopos(canvas, out) {
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const mask = new Uint8Array(100 * 70);
   const STILL = 0.62;
-  let W = 1200, H = 660, yaw = 0.30, pitch = 0.30, drag = null, last = 0;
+  let W = 1200, H = 660, yaw = 1.55, pitch = 0, drag = null, last = 0;
+  const pitchBase = () => (W < 700 ? 0.44 : 0.34);
   let mission = STILL, propPhase = 0;
 
   const rot = (p) => {
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const pe = pitchBase() + pitch;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pe), sp = Math.sin(pe);
     const x1 = p[0] * cy - p[1] * sy;
     const y1 = p[0] * sy + p[1] * cy;
     return [x1, y1 * cp - p[2] * sp, y1 * sp + p[2] * cp];
@@ -1526,7 +1411,7 @@ function flySkopos(canvas, out) {
     [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
     let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
     corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
-    const padT = mobile ? 54 : 62, padB = mobile ? 88 : 96, padX = mobile ? 12 : 30;
+    const padT = mobile ? 24 : 50, padB = mobile ? 108 : 88, padX = mobile ? 8 : 44;
     const S = Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
     const ox = (W - (mxx - mnx) * S) / 2 - mnx * S;
     const oy = padT + (H - padT - padB - (mxy - mny) * S) / 2 - mny * S;
@@ -1719,7 +1604,7 @@ function flySkopos(canvas, out) {
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     yaw += (e.clientX - drag.x) * 0.007;
-    pitch = Math.max(0.10, Math.min(0.80, pitch + (e.clientY - drag.y) * 0.004));
+    pitch = Math.max(-0.20, Math.min(0.44, pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
     if (reduce) paint(0);
   });
