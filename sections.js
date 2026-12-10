@@ -535,20 +535,38 @@ const SEQ = {
   },
 };
 
+/* Time is weighted towards the part of the sequence that moves: the four
+   ground phases are compressed into the first fifth, and the burn and the two
+   separations hold the rest, so any frame a visitor lands on carries shape. */
 const SEQ_PHASES = [
-  ['CHILLDOWN', 0.00, 0.16],
-  ['PRESSURISATION', 0.16, 0.32],
-  ['TOPPING', 0.32, 0.50],
-  ['IGNITION', 0.50, 0.62],
-  ['RELEASE', 0.62, 1.00],
+  ['CHILLDOWN', 0.00, 0.04],
+  ['PRESSURISATION', 0.04, 0.08],
+  ['TOPPING', 0.08, 0.12],
+  ['IGNITION', 0.12, 0.18],
+  ['RELEASE', 0.18, 1.00],
 ];
+const SEQ_SEP = [0.46, 0.72];
 
 /* Representative shapes only: direction and relative magnitude, no numbers. */
 const SEQ_TRACE = {
-  prop: (t) => (t < 0.50 ? 1 - 0.04 * (t / 0.50) : t < 0.62 ? 0.96 - ((t - 0.50) / 0.12) * 0.06 : t < 0.78 ? 0.90 - ((t - 0.62) / 0.16) * 0.34 : t < 0.90 ? 0.56 - ((t - 0.78) / 0.12) * 0.26 : 0.30 - ((t - 0.90) / 0.10) * 0.18),
-  thrust: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.94 : t < 0.90 ? 0.52 : 0.28),
-  isp: (t) => (t < 0.56 ? 0 : t < 0.78 ? 0.34 : t < 0.90 ? 0.60 : 0.86),
-  boil: (t) => (t < 0.16 ? 0.84 : t < 0.32 ? 0.58 : t < 0.50 ? 0.34 : t < 0.78 ? 0.19 : t < 0.90 ? 0.11 : 0.05),
+  // mass falls as each stage burns and drops a step when that stage goes
+  prop: (t) => (t < 0.18 ? 1 - 0.03 * (t / 0.18)
+    : t < 0.46 ? 0.97 - ((t - 0.18) / 0.28) * 0.31
+      : t < 0.46 + 0.001 ? 0.60
+        : t < 0.72 ? 0.60 - ((t - 0.46) / 0.26) * 0.26
+          : t < 0.96 ? 0.30 - ((t - 0.72) / 0.24) * 0.18 : 0.12),
+  thrust: (t) => (t < 0.18 ? 0
+    : t < 0.21 ? ((t - 0.18) / 0.03) * 0.94
+      : t < 0.46 ? 0.94
+        : t < 0.52 ? 0.94 - ((t - 0.46) / 0.06) * 0.44
+          : t < 0.72 ? 0.50
+            : t < 0.78 ? 0.50 - ((t - 0.72) / 0.06) * 0.22
+              : t < 0.96 ? 0.28 : 0),
+  isp: (t) => (t < 0.18 ? 0 : t < 0.46 ? 0.34 : t < 0.72 ? 0.60 : t < 0.96 ? 0.86 : 0),
+  boil: (t) => (t < 0.18 ? 0.84 - (t / 0.18) * 0.30
+    : t < 0.46 ? 0.50 - ((t - 0.18) / 0.28) * 0.22
+      : t < 0.72 ? 0.24 - ((t - 0.46) / 0.26) * 0.14
+        : 0.08 - ((t - 0.72) / 0.28) * 0.05),
 };
 
 function seqScene(W, H, mobile) {
@@ -577,7 +595,7 @@ function drawSequence(ctx, W, H, t, mobile) {
     ctx.textAlign = 'left';
   };
   const active = SEQ_PHASES.findIndex((p) => t >= p[1] && t < p[2]);
-  const sep1 = 0.78, sep2 = 0.90;
+  const sep1 = SEQ_SEP[0], sep2 = SEQ_SEP[1];
 
   /* phases */
   ctx.strokeStyle = hair(0.10); ctx.lineWidth = 1; ctx.setLineDash([]);
@@ -596,7 +614,7 @@ function drawSequence(ctx, W, H, t, mobile) {
   });
 
   /* countdown */
-  const c3 = t >= 0.50, c2 = t >= 0.535, c1 = t >= 0.57, go = t >= 0.62;
+  const c3 = t >= 0.10, c2 = t >= 0.125, c1 = t >= 0.15, go = t >= 0.18;
   [['3', c3], ['2', c2], ['1', c1]].forEach(([n, on], i) => {
     label(n, L.count.x + i * (mobile ? 16 : 26), L.count.y, on ? 0.72 : 0.14, 'left', mobile ? 12 : 18);
   });
@@ -605,9 +623,9 @@ function drawSequence(ctx, W, H, t, mobile) {
   /* vehicle */
   const stages = L.stage;
   const drain = [
-    Math.max(0, 1 - Math.max(0, Math.min(1, (t - 0.62) / (sep1 - 0.62)))),
+    Math.max(0, 1 - Math.max(0, Math.min(1, (t - 0.18) / (sep1 - 0.18)))),
     Math.max(0, 1 - Math.max(0, Math.min(1, (t - sep1) / (sep2 - sep1)))),
-    Math.max(0, 1 - Math.max(0, Math.min(1, (t - sep2) / 0.10))),
+    Math.max(0, 1 - Math.max(0, Math.min(1, (t - sep2) / 0.24))),
   ];
   const gone = [t >= sep1, t >= sep2, false];
   let top = L.padY;
@@ -618,8 +636,10 @@ function drawSequence(ctx, W, H, t, mobile) {
   stages.forEach(([hw, , h], i) => {
     const y1 = top, y0 = top - h;
     const off = gone[i] ? Math.min(1, (t - (i === 0 ? sep1 : sep2)) / 0.06) : 0;
-    const dx = -off * (mobile ? 70 : 150), dy = off * (mobile ? 40 : 70);
-    ctx.globalAlpha = 1 - off * 0.75;
+    const dx = -off * (mobile ? 70 : 150), dy = off * (mobile ? 14 : 22);
+    // a spent stage drifts clear and fades before it can read as falling
+    // through the pad line
+    ctx.globalAlpha = Math.max(0, 1 - off * 1.45);
     const isCryo = i === 2;
     ctx.beginPath();
     ctx.rect(L.cx - hw / 2 + dx, y0 + dy, hw, h);
@@ -725,9 +745,14 @@ if (seqEl && seqRead) {
     ctx.clearRect(0, 0, W, H);
     anchors = drawSequence(ctx, W, H, t, mobile);
   };
+  /* the frame a still capture lands on: just past the first separation, where
+     the propellant step, the thrust dip and the impulse step are all visible */
+  const STILL = 0.55;
+  paint(STILL, window.innerWidth <= 640);
+  addEventListener('resize', () => { if (reduce) paint(STILL, window.innerWidth <= 640); });
   const loop = (now) => {
     const mobile = window.innerWidth <= 640;
-    const t = reduce ? 0.66 : ((now % CYCLE) / CYCLE);
+    const t = reduce ? STILL : ((now % CYCLE) / CYCLE);
     paint(t, mobile);
     if (!reduce) raf = requestAnimationFrame(loop);
   };
@@ -2198,8 +2223,8 @@ const MESH = [
     if (!mob) {
       lab(ctx, 'constant current into the voltage limit', cur.x + 0.15 * cur.w, zeroY - cur.h * 0.40, 0.42, 'center', 9);
       lab(ctx, 'taper at constant voltage', cur.x + 0.44 * cur.w, zeroY - cur.h * 0.20, 0.42, 'center', 9);
-      lab(ctx, 'rest · open circuit, no current', cur.x + 0.58 * cur.w, zeroY + cur.h * 0.26, 0.42, 'center', 9);
-      lab(ctx, 'constant-current discharge', cur.x + 0.76 * cur.w, zeroY - cur.h * 0.14, 0.42, 'center', 9);
+      lab(ctx, 'rest · open circuit, no current', cur.x + 0.585 * cur.w, zeroY - cur.h * 0.20, 0.42, 'center', 9);
+      lab(ctx, 'constant-current discharge', cur.x + 0.76 * cur.w, zeroY - cur.h * 0.44, 0.42, 'center', 9);
       lab(ctx, 'relaxes down, no current', vol.x + 0.58 * vol.w, vol.y + vol.h * 0.62, 0.42, 'center', 9);
     } else {
       lab(ctx, 'rest', cur.x + 0.58 * cur.w, zeroY + cur.h * 0.14, 0.42, 'center', 7);
@@ -2272,6 +2297,28 @@ const MESH = [
     hatch(ctx, sx, sy + sh - wall, sw, wall, 6, 0.1);
     hatch(ctx, sx, sy, wall, sh, 6, 0.1);
     hatch(ctx, sx + sw - wall, sy, wall, sh, 6, 0.1);
+    // contents: busbar under the lid, four module bays below it
+    const ix = sx + wall + 5, iw = sw - 2 * wall - 10;
+    const iy = sy + wall + 5, ih = sh - 2 * wall - 10;
+    const busH = Math.max(6, ih * 0.16);
+    ctx.strokeStyle = hair(0.26); ctx.strokeRect(ix, iy, iw, busH);
+    hatch(ctx, ix + 1, iy + 1, iw - 2, busH - 2, 5, 0.09);
+    lab(ctx, 'busbar', ix + iw - 3, iy + busH - 3, 0.34, 'right', px());
+    const modTop = iy + busH + (mob ? 5 : 8);
+    const modH = Math.max(14, iy + ih - modTop);
+    const gap = mob ? 4 : 8, mw = (iw - gap * 3) / 4;
+    for (let i = 0; i < 4; i++) {
+      const mx = ix + i * (mw + gap);
+      ctx.strokeStyle = hair(0.24); ctx.strokeRect(mx, modTop, mw, modH);
+      hatch(ctx, mx + 1, modTop + 1, mw - 2, modH - 2, 6, 0.08);
+      ctx.strokeStyle = hair(0.1);
+      for (let k = 1; k < 3; k++) {
+        const yy = modTop + (modH * k) / 3;
+        ctx.beginPath(); ctx.moveTo(mx, yy); ctx.lineTo(mx + mw, yy); ctx.stroke();
+      }
+    }
+    lab(ctx, 'module bays', sx + sw - 4, sy + sh + (mob ? 26 : 32), 0.3, 'right', px());
+
     // lid with gasket land
     ctx.strokeStyle = hair(0.3);
     ctx.strokeRect(sx - 10, sy - (mob ? 12 : 16), sw + 20, mob ? 12 : 16);
@@ -2442,7 +2489,7 @@ const MESH = [
 
     for (let k = 0; k < N; k++) {
       const yc = L.top + k * L.cellH + L.cellH / 2;
-      cellSym(ctx, L.cellX, yc, L.plate, L.cellH * 0.5, 0.62);
+      cellSym(ctx, L.cellX, yc, L.plate, L.cellH, 0.62);
       lab(ctx, 'k' + (k + 1), L.cellX - L.plate / 2 - 8, yc + 3, 0.28, 'right', px);
     }
     line(ctx, L.cellX, L.top - L.cellH * 0.5, L.cellX, L.top + N * L.cellH - L.cellH * 0.5, 0.45);
@@ -2525,7 +2572,7 @@ const MESH = [
     lab(ctx, 'ONE TRANSFER · TWO STEPS', x + 14, y + 20, 0.5, 'left', px);
 
     const cellX = x + (mob ? 62 : 96);
-    const topA = y + (mob ? 46 : 62);
+    const topA = y + (mob ? 58 : 92);
     const cellH = mob ? 84 : 124;
     const swX = cellX + (mob ? 74 : 118);
     const railA = x + w * (mob ? 0.6 : 0.62);
@@ -2540,14 +2587,25 @@ const MESH = [
     lab(ctx, 'B · lower', cellX - (mob ? 30 : 44), topA + cellH * 1.5 - 6, 0.5, 'right', px);
 
     // rails + inductor
-    line(ctx, railA, indY, railA, y + h - (mob ? 44 : 64), 0.6);
-    line(ctx, railB, indY, railB, y + h - (mob ? 44 : 64), 0.6);
+    line(ctx, railA, indY, railA, y + h - (mob ? 56 : 86), 0.6);
+    line(ctx, railB, indY, railB, y + h - (mob ? 56 : 86), 0.6);
     const len = railB - railA, r = len / 8;
     ctx.strokeStyle = hair(0.9); ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 4; i++) ctx.arc(railA + r + i * 2 * r, indY, r, Math.PI, 0, false);
     ctx.stroke();
     lab(ctx, 'L', railA - 8, indY - 10, 0.6, 'right', px);
+
+    // snubber across the rails at the foot of the detail
+    const capY = y + h - (mob ? 66 : 96), cmx = (railA + railB) / 2;
+    line(ctx, railA, capY, cmx - 5 * s, capY, 0.45);
+    line(ctx, cmx + 5 * s, capY, railB, capY, 0.45);
+    ctx.strokeStyle = hair(0.5); ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cmx - 5 * s, capY - 10 * s); ctx.lineTo(cmx - 5 * s, capY + 10 * s);
+    ctx.moveTo(cmx + 5 * s, capY - 10 * s); ctx.lineTo(cmx + 5 * s, capY + 10 * s);
+    ctx.stroke();
+    lab(ctx, 'C', railB + 10, capY + 4, 0.34, 'left', px);
 
     // step 1: A's pair closed, current builds in L
     const aTap = topA, aBot = topA + cellH, off = 30 * s, jog = cellX + 34;
@@ -2596,7 +2654,7 @@ const MESH = [
       drawDetail(ctx, W, H, true, { x: 8, y: 470, w: W - 16, h: 290 });
     } else {
       drawSchematic(ctx, W, H, false);
-      drawDetail(ctx, W, H, false, { x: 660, y: 96, w: 500, h: 400 });
+      drawDetail(ctx, W, H, false, { x: 650, y: 104, w: 510, h: 552 });
     }
   };
   plate(cv, {
