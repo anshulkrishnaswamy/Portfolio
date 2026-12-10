@@ -7,6 +7,7 @@ const hair = (a) => `rgba(233,236,242,${a})`;
 /* ------------------------------------------------------------------ sky */
 (function sky() {
   const c = document.getElementById('sky');
+  if (!c) return;
   const ctx = c.getContext('2d');
   let w = 0, h = 0, dpr = 1, stars = [];
 
@@ -160,15 +161,15 @@ const AIMC = {
     b: 'A crossbar of memristors: each crossing holds a conductance, inputs arrive along the rows, and the currents sum down the columns. That sum is the multiply-accumulate, done in the wire.',
     mine: 'Simulated the array and its accuracy limits',
   },
-  adc: {
-    t: 'ADC: digital in, analog onto the rows',
-    b: 'The crossbar wants analog. The ADC block takes the digital activations, converts them to voltages and drives the row lines, which is where the array stops being a normal digital block.',
-    mine: 'Built the front end around the array',
+  drivers: {
+    t: 'Row drivers: analog activation in',
+    b: 'The activation goes onto the row lines as a voltage. There is no converter between the input and the array: the multiply-accumulate starts the moment the row is driven.',
+    mine: 'The array and its analog front end',
   },
-  dac: {
-    t: 'DAC: column currents back to numbers',
-    b: 'The columns hand back summed currents. The DAC block turns that back into a digital result so the rest of the pipeline can read it, and its resolution sets how much of the array accuracy survives the trip.',
-    mine: 'Modelled the read path and its resolution limit',
+  columns: {
+    t: 'Column currents: analog out',
+    b: 'Each column hands back a summed current, not a number. That sum is the multiply-accumulate result, produced by the wire rather than by arithmetic on stored data, which is the whole reason the architecture is worth building.',
+    mine: 'Modelled the array and its accuracy limits',
   },
   cell: {
     t: 'One cell, in section',
@@ -190,7 +191,7 @@ function drawAimc(ctx, W, H) {
   const cols = 12, rows = 8;
   const cw = (right - left) / cols, ch = (bot - top) / rows;
 
-  // row drivers (ADC)
+  // row drivers: analog activations in
   for (let r = 0; r < rows; r++) {
     const y = top + r * ch + ch / 2;
     ctx.strokeStyle = hair(0.22);
@@ -212,10 +213,10 @@ function drawAimc(ctx, W, H) {
   ctx.fillStyle = hair(0.5);
   ctx.font = '500 9px "GT America", system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ROW DRIVERS  ·  ADC  ·  ACTIVATIONS IN', 0, 0);
+  ctx.fillText('ROW DRIVERS  ·  ANALOG ACTIVATION IN', 0, 0);
   ctx.restore();
 
-  // columns + sense amps (DAC)
+  // column currents: analog out
   for (let cI = 0; cI < cols; cI++) {
     const x = left + cI * cw + cw / 2;
     ctx.strokeStyle = hair(0.2);
@@ -233,7 +234,7 @@ function drawAimc(ctx, W, H) {
   ctx.fillStyle = hair(0.5);
   ctx.font = '500 9px "GT America", system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SENSE AMPS  ·  DAC  ·  COLUMN CURRENTS OUT', (left + right) / 2, bot + H * 0.175);
+  ctx.fillText('COLUMN CURRENTS  ·  ANALOG OUT', (left + right) / 2, bot + H * 0.175);
 
   // the array: conductance dots, denser = higher weight
   for (let r = 0; r < rows; r++) {
@@ -506,7 +507,7 @@ function drawAimcM(ctx, W, H) {
   ctx.translate(13, top + (bot - top) / 2);
   ctx.rotate(-Math.PI / 2);
   mono(11, 0.5); ctx.textAlign = 'center';
-  ctx.fillText('ROW DRIVERS · ADC', 0, 0);
+  ctx.fillText('ROW DRIVERS · ANALOG IN', 0, 0);
   ctx.restore();
 
   for (let cI = 0; cI < cols; cI++) {
@@ -517,7 +518,7 @@ function drawAimcM(ctx, W, H) {
     ctx.beginPath(); ctx.rect(x - cw * 0.32, bot + 16, cw * 0.64, 16); ctx.fill(); ctx.stroke();
   }
   mono(11, 0.5); ctx.textAlign = 'center';
-  ctx.fillText('SENSE AMPS · DAC · OUT', (left + right) / 2, bot + 50);
+  ctx.fillText('COLUMN CURRENTS · ANALOG OUT', (left + right) / 2, bot + 50);
 
   for (let r = 0; r < rows; r++) {
     for (let cI = 0; cI < cols; cI++) {
@@ -752,68 +753,94 @@ function drawStand(canvas, i, phase) {
   ctx.fill();
   ctx.stroke();
 
-  // light cone from the plinth up
-  const g = ctx.createLinearGradient(0, baseY, 0, H * 0.16);
-  g.addColorStop(0, 'rgba(150,196,255,0.16)');
-  g.addColorStop(1, 'rgba(150,196,255,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(cx - W * 0.26, baseY);
-  ctx.lineTo(cx - W * 0.14, H * 0.16);
-  ctx.lineTo(cx + W * 0.14, H * 0.16);
-  ctx.lineTo(cx + W * 0.26, baseY);
-  ctx.closePath();
-  ctx.fill();
+  // The form: a faceless concrete block on a cast plinth. No cloak, no face, no hood.
+  const rnd = mulberry(i * 97 + 13);
+  const slabW = W * 0.66, slabH = H * 0.052, slabY = baseY - slabH;
+  const bodyW = W * 0.40, headW = W * 0.21;
+  const shoulderY = H * 0.44, headTop = H * 0.235, headBot = shoulderY + H * 0.03;
 
-  // figure: a cloaked silhouette, hood, no face
-  const headY = H * 0.30;
-  const headR = W * 0.105;
-  ctx.fillStyle = 'rgba(206,222,255,0.10)';
-  ctx.strokeStyle = 'rgba(206,222,255,0.42)';
+  // plinth: cast slab, front face + top edge
+  const pg = ctx.createLinearGradient(0, slabY, 0, slabY + slabH);
+  pg.addColorStop(0, 'rgba(196,192,182,0.20)');
+  pg.addColorStop(1, 'rgba(120,118,112,0.10)');
+  ctx.fillStyle = pg;
+  ctx.fillRect(cx - slabW / 2, slabY, slabW, slabH);
+  ctx.strokeStyle = 'rgba(214,210,200,0.30)';
+  ctx.strokeRect(cx - slabW / 2 + 0.5, slabY + 0.5, slabW - 1, slabH - 1);
+  ctx.fillStyle = 'rgba(222,218,208,0.16)';
+  ctx.fillRect(cx - slabW / 2, slabY - 3, slabW, 3);
+
+  // the block itself: shoulders and head as one faceless mass
+  const bodyGrad = ctx.createLinearGradient(cx - bodyW / 2, headTop, cx + bodyW / 2, slabY);
+  bodyGrad.addColorStop(0, 'rgba(178,174,164,0.30)');
+  bodyGrad.addColorStop(0.45, 'rgba(128,125,118,0.22)');
+  bodyGrad.addColorStop(1, 'rgba(72,70,66,0.20)');
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = 'rgba(214,210,200,0.34)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(cx, headY - headR);
-  ctx.bezierCurveTo(cx + headR * 1.5, headY - headR * 0.4, cx + headR * 1.9, headY + headR * 1.2, cx + W * 0.20, baseY - H * 0.02);
-  ctx.lineTo(cx - W * 0.20, baseY - H * 0.02);
-  ctx.bezierCurveTo(cx - headR * 1.9, headY + headR * 1.2, cx - headR * 1.5, headY - headR * 0.4, cx, headY - headR);
+  ctx.moveTo(cx - headW / 2, headBot);
+  ctx.lineTo(cx - headW / 2, headTop + headW * 0.30);
+  ctx.quadraticCurveTo(cx - headW / 2, headTop, cx - headW * 0.18, headTop);
+  ctx.lineTo(cx + headW * 0.18, headTop);
+  ctx.quadraticCurveTo(cx + headW / 2, headTop, cx + headW / 2, headTop + headW * 0.30);
+  ctx.lineTo(cx + headW / 2, headBot);
+  ctx.lineTo(cx + bodyW / 2, shoulderY + H * 0.02);
+  ctx.lineTo(cx + bodyW / 2, slabY);
+  ctx.lineTo(cx - bodyW / 2, slabY);
+  ctx.lineTo(cx - bodyW / 2, shoulderY + H * 0.02);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // the void where a face would be
-  ctx.fillStyle = 'rgba(4,6,12,0.92)';
-  ctx.beginPath();
-  ctx.ellipse(cx, headY + headR * 0.18, headR * 0.62, headR * 0.78, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // scanlines, drifting
+  // aggregate: deterministic speckle so the stone reads as concrete, not as glass
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(cx, headY + headR * 0.18, headR * 0.62, headR * 0.78, 0, 0, Math.PI * 2);
+  ctx.rect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
   ctx.clip();
-  for (let s = 0; s < 22; s++) {
-    const y = headY - headR + ((s * 5 + phase * 14 + i * 7) % (headR * 2.2));
-    ctx.strokeStyle = `rgba(180,214,255,${0.05 + 0.05 * Math.sin(s + phase)})`;
+  for (let d = 0; d < 340; d++) {
+    const x = cx - bodyW / 2 + rnd() * bodyW;
+    const y = headTop + rnd() * (slabY - headTop);
+    const r = 0.4 + rnd() * 1.5;
+    const a = 0.03 + rnd() * 0.10;
+    ctx.fillStyle = rnd() > 0.45 ? `rgba(226,222,212,${a})` : `rgba(20,20,20,${a * 1.4})`;
     ctx.beginPath();
-    ctx.moveTo(cx - headR, y);
-    ctx.lineTo(cx + headR, y);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // shuttering lines: the marks of the formwork
+  for (let k = 1; k < 7; k++) {
+    const y = headTop + ((slabY - headTop) / 7) * k;
+    ctx.strokeStyle = 'rgba(226,222,212,0.05)';
+    ctx.beginPath();
+    ctx.moveTo(cx - bodyW / 2, y);
+    ctx.lineTo(cx + bodyW / 2, y);
     ctx.stroke();
   }
   ctx.restore();
 
-  // holo flicker
-  ctx.strokeStyle = `rgba(206,222,255,${0.06 + 0.03 * Math.sin(phase * 2 + i)})`;
-  for (let y = H * 0.2; y < baseY; y += 4) {
-    ctx.beginPath();
-    ctx.moveTo(cx - W * 0.2, y);
-    ctx.lineTo(cx + W * 0.2, y);
-    ctx.stroke();
-  }
-
-  // emitter ring
-  ctx.strokeStyle = 'rgba(150,196,255,0.55)';
+  // a slow light travelling across the stone, so it is alive without moving
+  const sweep = ((phase * 0.10 + i * 0.33) % 1);
+  const sxp = cx - bodyW / 2 + sweep * bodyW;
+  const sg = ctx.createLinearGradient(sxp - 40, 0, sxp + 40, 0);
+  sg.addColorStop(0, 'rgba(226,222,212,0)');
+  sg.addColorStop(0.5, 'rgba(226,222,212,0.10)');
+  sg.addColorStop(1, 'rgba(226,222,212,0)');
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(cx, baseY, W * 0.10, H * 0.014, 0, 0, Math.PI * 2);
+  ctx.rect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
+  ctx.clip();
+  ctx.fillStyle = sg;
+  ctx.fillRect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
+  ctx.restore();
+
+  // the edge the light falls on
+  ctx.strokeStyle = 'rgba(236,232,222,0.34)';
+  ctx.beginPath();
+  ctx.moveTo(cx - bodyW / 2, slabY);
+  ctx.lineTo(cx - bodyW / 2, shoulderY + H * 0.02);
+  ctx.lineTo(cx - headW / 2, headBot);
+  ctx.lineTo(cx - headW / 2, headTop + headW * 0.30);
   ctx.stroke();
 }
 
@@ -836,16 +863,16 @@ const aimcRegionsDesk = (W, H) => {
   const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
   return [
     { id: 'array', x: left, y: top, w: right - left, h: bot - top },
-    { id: 'adc', x: 0, y: top, w: left, h: bot - top },
-    { id: 'dac', x: left, y: bot, w: right - left, h: H * 0.2 },
+    { id: 'drivers', x: 0, y: top, w: left, h: bot - top },
+    { id: 'columns', x: left, y: bot, w: right - left, h: H * 0.2 },
     { id: 'cell', x: W * 0.80, y: H * 0.26, w: W * 0.17, h: H * 0.42 },
     { id: 'model', x: W * 0.80, y: H * 0.70, w: W * 0.17, h: H * 0.2 },
   ];
 };
 const aimcRegionsMob = (W, H) => [
   { id: 'array', x: 62, y: 62, w: W - 88, h: 268 },
-  { id: 'adc', x: 0, y: 62, w: 62, h: 268 },
-  { id: 'dac', x: 62, y: 330, w: W - 88, h: 54 },
+  { id: 'drivers', x: 0, y: 62, w: 62, h: 268 },
+  { id: 'columns', x: 62, y: 330, w: W - 88, h: 54 },
   { id: 'cell', x: 28, y: 400, w: 168, h: 126 },
   { id: 'model', x: 226, y: 400, w: 150, h: 126 },
 ];
@@ -934,3 +961,24 @@ document.getElementById('menu-btn').addEventListener('click', () => {
 menu.querySelectorAll('a').forEach((a) =>
   a.addEventListener('click', () => { menu.hidden = true; }),
 );
+
+/* ---------------------------------------------------------- star strip */
+(function stars() {
+  const el = document.getElementById('stars');
+  if (!el) return;
+  const RATIO = 7380 / 820; // the strip's own proportions
+  let range = 0;
+  function measure() {
+    const rendered = innerWidth * RATIO;
+    range = Math.max(0, rendered - innerHeight);
+    move();
+  }
+  function move() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+    el.style.backgroundPositionY = (-p * range).toFixed(0) + 'px';
+  }
+  addEventListener('scroll', move, { passive: true });
+  addEventListener('resize', measure);
+  measure();
+})();
