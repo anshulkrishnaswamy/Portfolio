@@ -1737,6 +1737,7 @@ if (aimcCanvasEl && aimcReadEl) {
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sy = scale(spec.y, y0, y1, true);
+    svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
     const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
     ticks(spec.y).forEach((t) => {
       const y = sy(t.v);
@@ -1760,7 +1761,7 @@ if (aimcCanvasEl && aimcReadEl) {
         const sorted = arr.slice().sort((a, b) => a - b);
         const mid = sorted[Math.floor(sorted.length / 2)];
         svg.appendChild(el('line', { x1: cx - step * 0.16, x2: cx + step * 0.16, y1: sy(mid), y2: sy(mid), stroke: s2.primary ? 'rgba(178,206,242,0.55)' : ink(0.22), 'stroke-width': 1 }));
-        arr.forEach((v) => svg.appendChild(el('circle', { cx, cy: sy(v), r: 1.9, fill: s2.primary ? 'rgba(178,206,242,0.85)' : ink(0.30) })));
+        arr.forEach((v) => svg.appendChild(el('circle', s2.primary ? { cx, cy: sy(v), r: 2.1, fill: 'rgba(178,206,242,0.9)' } : { cx, cy: sy(v), r: 2.2, fill: 'none', stroke: ink(0.42), 'stroke-width': 1 })));
       });
     });
     fig.appendChild(svg);
@@ -1777,6 +1778,7 @@ if (aimcCanvasEl && aimcReadEl) {
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sx = scale(spec.x, x0, x1, false), sy = scale(spec.y, y0, y1, true);
+    svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
     const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
 
     ticks(spec.y).forEach((t) => {
@@ -1798,7 +1800,7 @@ if (aimcCanvasEl && aimcReadEl) {
 
     spec.series.forEach((s) => {
       const pts = s.pts.map(([a, b]) => `${sx(a).toFixed(1)},${sy(b).toFixed(1)}`).join(' ');
-      svg.appendChild(el('polyline', { points: pts, fill: 'none', stroke: s.primary ? 'rgba(178,206,242,0.88)' : ink(s.alpha || 0.34), 'stroke-width': s.primary ? 1.5 : 1.1, 'stroke-linejoin': 'round' }));
+      svg.appendChild(el('polyline', { points: pts, fill: 'none', stroke: s.primary ? 'rgba(178,206,242,0.88)' : ink(s.alpha || 0.42), 'stroke-width': s.primary ? 1.5 : 1.2, 'stroke-linejoin': 'round', 'stroke-dasharray': s.primary ? 'none' : '3 3' }));
       if (s.primary) {
         s.pts.forEach(([a, b]) => svg.appendChild(el('circle', { cx: sx(a), cy: sy(b), r: 2.1, fill: 'rgba(178,206,242,0.9)' })));
       }
@@ -1831,7 +1833,7 @@ if (aimcCanvasEl && aimcReadEl) {
         { name: 'flat', vals: [[0.30, 0.29, 0.29, 0.30], [3.04, 2.88, 2.87, 3.91], [8.75, 14.28, 9.59, 8.69], [20.43, 16.9, 35.49, 2.45]] }
       ],
       caption: 'Pose source · four seeds each',
-      sub: 'Pose error 0.0, 1.2 to 1.3, 14.0 to 15.0 m. IMU alone does not finish the mission: the run is capped at 1200 ticks against 636 for the others.'
+      sub: 'Filled: edge cells. Hollow: flat ground. Pose error 0.0, 1.2 to 1.3, 14.0 to 15.0 m. IMU alone does not finish the mission: capped at 1200 ticks against 636.'
     },
     refine: {
       type: 'dots',
@@ -1844,7 +1846,7 @@ if (aimcCanvasEl && aimcReadEl) {
         { name: 'IMU+GNSS', vals: [[9.39, 14.46, 10.36], [3.83, 8.80, 2.81], [5.61, 7.41, 5.37], [6.47, 12.03, 5.98], [6.28, 7.32, 6.05], [10.83, 12.55, 8.34]] }
       ],
       caption: 'Multi-pass fusion · wall faces, three seeds',
-      sub: 'Bright: true poses. Dim: IMU and GNSS poses at 1.2 to 1.3 m. Edge cells are the near-vertical surfaces the oblique passes exist for.'
+      sub: 'Filled: true poses. Hollow: IMU and GNSS poses at 1.2 to 1.3 m. Edge cells are the near-vertical surfaces the oblique passes exist for.'
     },
     wire: {
       aria: 'Relative MVM error from wire IR drop against device on-resistance, for copper at 300 K, 77 K and 4 K and for an assumed on-chip thin film',
