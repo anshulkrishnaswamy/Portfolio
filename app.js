@@ -105,13 +105,18 @@ function plate(canvas, drawFn, regions, onPick) {
 
   function size() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = canvas.clientWidth;
+    W = canvas.clientWidth || canvas.parentElement.clientWidth || 0;
+    if (!W) return;
     H = Math.round(W * ratio);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawFn(ctx, W, H);
+    try {
+      drawFn(ctx, W, H);
+    } catch (err) {
+      console.error('plate draw failed', err);
+    }
   }
 
   canvas.addEventListener('click', (e) => {
@@ -129,7 +134,9 @@ function plate(canvas, drawFn, regions, onPick) {
   });
 
   window.addEventListener('resize', size);
-  requestAnimationFrame(size);
+  window.addEventListener('load', size);
+  const kick = () => { size(); if (!W) setTimeout(kick, 120); };
+  kick();
 }
 
 /* ------------------------------------------------------------------ AIMC */
