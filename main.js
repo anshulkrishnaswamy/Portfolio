@@ -12580,11 +12580,12 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     {
       id: "srini",
       label: "Srinivas Katta",
-      at: [3.4, 2, 47],
-      station: 0,
+      at: [7.6, 2.4, 224.5],
+      station: 4,
       title: "Srinivas Katta, BA LLB, NLSIU; co-founder, Indus Law, Hissa",
       meta: "The person who put me onto this",
-      body: "There is no letter of recommendation from him on file, so there is no quote here. I looked in the Drive folder I share, both mailboxes and my notes. If a letter exists, it has not reached me."
+      body: "There is no letter of recommendation from him on file, so there is no quote here. I looked in the Drive folder I share, both mailboxes and my notes. If a letter exists, it has not reached me.",
+      cam: { x: 6.4, y: 2.6, z: 220.4, yaw: -0.3, pitch: -0.04, fov: 34 }
     },
     // ---- Pravaig
     {
@@ -14487,24 +14488,17 @@ void main(){
         /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("p", { className: "pw-line", children: current.line })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-frame", children: [
-        isCard ? /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-card-layer", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: "pw-card", onClick: enterSpace, "aria-label": "Enter the worlds", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-eyebrow", children: CONTACT.place }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-name", children: CONTACT.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-degree", children: "B.Tech (Hons), Computer Science and Cyber Security" }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-school", children: "RV University, Bengaluru \xB7 2023 - 2027" }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-rule", "aria-hidden": "true" }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "anshulkrishnaswamy100@gmail.com" }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "in/anshulkrish \xB7 anshulkrishnaswamy" }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-langs", children: CONTENT.languages.map((l2) => l2.name).join(" \xB7 ") }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-enter", children: "Click to enter" })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-card-worlds", children: STATIONS.slice(1).map((st3, i) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pw-dot", onClick: () => goTo(i + 1), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: st3.planet }) }) }, st3.id)) }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "pw-card-list", children: HOTSPOTS.filter((h2) => h2.station === 0).map((hs2) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: `pw-item${selected === hs2.id ? " is-on" : ""}`, onClick: () => select(hs2), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-name", children: hs2.label }),
-            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-item-line", children: hs2.title })
-          ] }) }, hs2.id)) })
-        ] }) : null,
+        isCard ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("div", { className: "pw-card-layer", children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("button", { type: "button", className: "pw-card", onClick: enterSpace, "aria-label": "Enter the worlds", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-eyebrow", children: CONTACT.place }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-name", children: CONTACT.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-degree", children: "B.Tech (Hons), Computer Science and Cyber Security" }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-school", children: "RV University, Bengaluru \xB7 2023 - 2027" }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-rule", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "anshulkrishnaswamy100@gmail.com" }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-contact", children: "in/anshulkrish \xB7 anshulkrishnaswamy" }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-langs", children: CONTENT.languages.map((l2) => l2.name).join(" \xB7 ") }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pw-card-enter", children: "Click to enter" })
+        ] }) }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "pw-stage", ref: stageRef, children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
             "canvas",
