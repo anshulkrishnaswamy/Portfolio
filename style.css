@@ -317,7 +317,19 @@ footer {
 }
 footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hair); }
 footer a:hover { border-color: var(--ink); }
-.foot-row { display: flex; flex-wrap: wrap; gap: 8px 30px; color: var(--dim); font-size: 12px; }
+.foot-row { display: grid; gap: 10px; width: 100%; }
+.foot-row a {
+  display: block;
+  padding: 13px 16px;
+  border: 1px solid var(--hair);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.foot-row a:hover { border-color: rgba(233, 236, 242, 0.42); background-color: rgba(233, 236, 242, 0.035); }
+@media (prefers-reduced-motion: reduce) { .foot-row a { transition: none; } }
 
 @media (max-width: 900px) {
   .wrap { width: calc(100% - 40px); }

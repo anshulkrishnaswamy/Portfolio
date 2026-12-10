@@ -933,7 +933,7 @@ const DUPLEX = {
   },
   bargein: {
     t: 'Barge-in',
-    b: 'When the client starts speaking over the model, the model\'s output decays out mid-utterance instead of finishing it. Speech that is being talked over is worth less than the speech interrupting it.',
+    b: 'When the client starts speaking over the model, the model\'s output stops mid-utterance instead of finishing it. The trace ends against a vertical edge, because the audio does: speech that is being talked over is worth less than the speech interrupting it.',
     arch: 'Trade-off: cutting the model off keeps the exchange responsive and throws away output that had already been computed.',
   },
   resume: {
@@ -950,10 +950,10 @@ const DUPLEX_CLIENT = [
   [0.768, 0.812, 0.45], [0.820, 0.858, 0.66],
 ];
 const DUPLEX_MODEL = [
-  [0.460, 0.520, 0.88], [0.530, 0.578, 0.62], [0.578, 0.664, 0.52],
+  [0.460, 0.520, 0.88], [0.528, 0.700, 0.80],
   [0.782, 0.840, 0.78], [0.848, 0.898, 0.58], [0.906, 0.948, 0.70],
 ];
-const DUPLEX_AT = { chunkIn: 0.336, firstAudio: 0.460, barge: 0.578, cut: 0.664, resume: 0.782 };
+const DUPLEX_AT = { chunkIn: 0.336, firstAudio: 0.460, barge: 0.578, cut: 0.640, resume: 0.782 };
 
 function syllable(u, a, b, peak) {
   const t = (u - a) / (b - a);
@@ -971,12 +971,8 @@ function envelopeOf(segs, u) {
 }
 
 function duplexModelEnv(u) {
-  let m = envelopeOf(DUPLEX_MODEL, u);
-  if (u >= DUPLEX_AT.barge && u < DUPLEX_AT.cut) {
-    const k = Math.max(0, 1 - (u - DUPLEX_AT.barge) / (DUPLEX_AT.cut - DUPLEX_AT.barge));
-    m *= Math.pow(k, 1.7);
-  }
-  return m;
+  if (u >= DUPLEX_AT.cut && u < DUPLEX_AT.resume) return 0;
+  return envelopeOf(DUPLEX_MODEL, u);
 }
 
 function duplexLane(ctx, x0, x1, cy, amp, env, alpha) {
@@ -1068,17 +1064,18 @@ function duplexBody(ctx, W, H, mob) {
   label('LATENCY', (gxa + gxb) / 2, gy - 11, 0.72, 'center', mob ? 8 : 9.5);
   if (!mob) label('CHUNK IN', gxa, gy + 20, 0.40, 'center', 8);
 
-  // barge-in: the model is cut mid-utterance
+  // barge-in: the model's output stops dead at the instant the client is heard
   const bx = tx(DUPLEX_AT.barge);
-  ctx.setLineDash([4, 4]); ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx, bot); ctx.stroke();
+  const cx2 = tx(DUPLEX_AT.cut);
+  const cutAmp = duplexModelEnv(DUPLEX_AT.cut - 0.0008) * L.amp;
+  ctx.strokeStyle = hair(0.72); ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(cx2, L.cyM - cutAmp); ctx.lineTo(cx2, L.cyM + cutAmp); ctx.stroke();
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx2, top); ctx.lineTo(cx2, L.cyM - cutAmp - 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx2, L.cyM + cutAmp + 2); ctx.lineTo(cx2, bot); ctx.stroke();
   ctx.setLineDash([]);
-  const by = L.cyM - L.amp - 16;
-  const cutX = tx(0.60);
-  const cutY = L.cyM - duplexModelEnv(0.60) * L.amp - 5;
-  ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(cutX, by + 4); ctx.lineTo(cutX, cutY); ctx.stroke();
-  label(mob ? 'BARGE-IN' : 'BARGE-IN · OUTPUT DECAYS MID-UTTERANCE', bx + (mob ? 4 : 6), by, 0.62, 'left', mob ? 8 : 9);
+  const by = L.cyM - L.amp - (mob ? 12 : 16);
+  label(mob ? 'BARGE-IN' : 'BARGE-IN · OUTPUT CUT MID-UTTERANCE', cx2, by, 0.66, 'center', mob ? 8 : 9);
 
   // resume
   const rx = tx(DUPLEX_AT.resume);
@@ -1177,38 +1174,106 @@ const SKOPOS = {
   },
 };
 
-function skoposScene() {
+/* ================= SKOPOS — the survey flight over the reconstructed site ================= */
+
+let SITE_CACHE = null;
+function siteData() {
+  if (SITE_CACHE) return SITE_CACHE;
+  const rows = MESH.split('\n');
+  const nx = rows[0].length, ny = rows.length;
+  const IDX = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+  const zmin = 0.19, zmax = 36.84;
+  const Z = (i, j) => {
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return null;
+    const ch = rows[j][i];
+    if (ch === ' ') return null;
+    return zmin + IDX.indexOf(ch) / 63 * (zmax - zmin);
+  };
+  SITE_CACHE = { nx, ny, Z, step: 0.5, w: (nx - 1) * 0.5, h: (ny - 1) * 0.5 };
+  return SITE_CACHE;
+}
+
+/* The five passes the section states: two nadir, three oblique at 35 degrees.
+   Heights are compressed into the drawing so the aircraft clears the surface;
+   the plate says so. Coverage is measured against the mesh itself. */
+const SKOPOS_PASSES = [
+  { label: 'NADIR 25 M', kind: 'nadir', from: [0, 13, 56], to: [35, 13, 56], half: 7, dur: 4.4 },
+  { label: 'NADIR 40 M', kind: 'nadir', from: [35, 30, 68], to: [0, 30, 68], half: 9, dur: 4.4 },
+  { label: 'OBLIQUE 35°', kind: 'oblique', from: [7, 0, 60], to: [7, 50, 60], half: 7, dur: 3.9 },
+  { label: 'OBLIQUE 35°', kind: 'oblique', from: [17.5, 50, 60], to: [17.5, 0, 60], half: 7, dur: 3.9 },
+  { label: 'OBLIQUE 35°', kind: 'oblique', from: [28, 0, 60], to: [28, 50, 60], half: 7, dur: 3.9 },
+];
+const SKOPOS_TOTAL = SKOPOS_PASSES.reduce((s, p) => s + p.dur, 0);
+
+function skoposPassAt(mission) {
+  let t = mission * SKOPOS_TOTAL;
+  for (let k = 0; k < SKOPOS_PASSES.length; k++) {
+    const p = SKOPOS_PASSES[k];
+    if (t <= p.dur || k === SKOPOS_PASSES.length - 1) {
+      const q = Math.max(0, Math.min(1, t / p.dur));
+      return { k, p, q };
+    }
+    t -= p.dur;
+  }
+  return { k: 0, p: SKOPOS_PASSES[0], q: 0 };
+}
+
+function skoposCover(mission, mask) {
+  const SITE = siteData();
+  mask.fill(0);
+  const upto = skoposPassAt(mission).k;
+  const cur = skoposPassAt(mission);
+  for (let k = 0; k <= upto; k++) {
+    const p = SKOPOS_PASSES[k];
+    const q = k < upto ? 1 : cur.q;
+    if (q <= 0) continue;
+    const dx = p.to[0] - p.from[0], dy = p.to[1] - p.from[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const bit = p.kind === 'nadir' ? 1 : 3;
+    for (let j = 0; j < SITE.ny; j += 2) {
+      const y = j * SITE.step;
+      for (let i = 0; i < SITE.nx; i += 2) {
+        const x = i * SITE.step;
+        const perp = Math.abs((x - p.from[0]) * -uy + (y - p.from[1]) * ux);
+        if (perp > p.half) continue;
+        const s = ((x - p.from[0]) * ux + (y - p.from[1]) * uy) / len;
+        if (s < 0 || s > q) continue;
+        if (SITE.Z(i, j) == null) continue;
+        mask[j * SITE.nx + i] |= bit;
+      }
+    }
+  }
+}
+
+/* the airframe, in local metres, span about a metre before it is scaled into the site */
+function skoposAirframe(propPhase) {
   const F = [];
   const push = (pts, col, alpha) => F.push({ p: pts, c: col, a: alpha === undefined ? 1 : alpha });
+  const quad = (a, b, c, d, col, alpha) => push([a, b, c, d], col, alpha);
 
-  function box(cx, cy, cz, sx, sy, sz, col, alpha) {
-    const x0 = cx - sx / 2, x1 = cx + sx / 2;
-    const y0 = cy - sy / 2, y1 = cy + sy / 2;
-    const z0 = cz - sz / 2, z1 = cz + sz / 2;
-    push([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], col, alpha);
-    push([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], col, alpha);
-    push([[x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0]], col, alpha);
-    push([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], col, alpha);
-    push([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], col, alpha);
-    push([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], col, alpha);
-  }
-
-  function beam(p1, p2, w, t, col, alpha) {
+  const box = (cx, cy, cz, sx, sy, sz, col, alpha) => {
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], col, alpha);
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, alpha);
+    quad([x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0], col, alpha);
+    quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], col, alpha);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, alpha);
+    quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], col, alpha);
+  };
+  const beam = (p1, p2, w, t, col, alpha) => {
     const dx = p2[0] - p1[0], dz = p2[2] - p1[2];
     const len = Math.hypot(dx, dz) || 1;
     const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
-    const a = [p1[0] + nx, p1[1], p1[2] + nz];
-    const b = [p2[0] + nx, p2[1], p2[2] + nz];
-    const c = [p2[0] - nx, p2[1], p2[2] - nz];
-    const d = [p1[0] - nx, p1[1], p1[2] - nz];
+    const a = [p1[0] + nx, p1[1], p1[2] + nz], b = [p2[0] + nx, p2[1], p2[2] + nz];
+    const c = [p2[0] - nx, p2[1], p2[2] - nz], d = [p1[0] - nx, p1[1], p1[2] - nz];
     const up = (q, h) => [q[0], q[1] + h, q[2]];
-    push([up(a, t / 2), up(b, t / 2), up(c, t / 2), up(d, t / 2)], col, alpha);
-    push([up(a, -t / 2), up(b, -t / 2), up(c, -t / 2), up(d, -t / 2)], col, alpha);
-    push([up(a, t / 2), up(b, t / 2), up(b, -t / 2), up(a, -t / 2)], col, alpha);
-    push([up(d, t / 2), up(c, t / 2), up(c, -t / 2), up(d, -t / 2)], col, alpha);
-  }
-
-  function prism(cx, cy, cz, r, h, n, col, alpha, tilt) {
+    quad(up(a, t / 2), up(b, t / 2), up(c, t / 2), up(d, t / 2), col, alpha);
+    quad(up(a, -t / 2), up(b, -t / 2), up(c, -t / 2), up(d, -t / 2), col, alpha);
+    quad(up(a, t / 2), up(b, t / 2), up(b, -t / 2), up(a, -t / 2), col, alpha);
+    quad(up(d, t / 2), up(c, t / 2), up(c, -t / 2), up(d, -t / 2), col, alpha);
+  };
+  const prism = (cx, cy, cz, r, h, n, col, alpha) => {
     const ring = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -1216,45 +1281,79 @@ function skoposScene() {
     }
     for (let i = 0; i < n; i++) {
       const p1 = ring[i], p2 = ring[(i + 1) % n];
-      push([p1, p2, [p2[0], p2[1] + h, p2[2]], [p1[0], p1[1] + h, p1[2]]], col, alpha);
+      quad(p1, p2, [p2[0], p2[1] + h, p2[2]], [p1[0], p1[1] + h, p1[2]], col, alpha);
     }
     push(ring.map((q) => [q[0], q[1] + h, q[2]]), col, alpha);
-  }
+  };
 
-  const hull = [0.19, 0.21, 0.25];
-  const arm = [0.15, 0.16, 0.19];
-  const dark = [0.10, 0.11, 0.13];
-  const lens = [0.42, 0.55, 0.66];
+  const carbon = [0.145, 0.155, 0.175];
+  const matte = [0.115, 0.125, 0.145];
+  const shell = [0.20, 0.215, 0.245];
+  const metal = [0.30, 0.315, 0.345];
+  const glass = [0.42, 0.56, 0.68];
 
-  // fuselage
-  box(0, 0, 0, 0.30, 0.115, 0.235, hull);
-  box(0, 0.075, 0.015, 0.20, 0.05, 0.15, [0.16, 0.17, 0.20]);
-  // arms, X frame
-  const ends = [[0.40, 0, 0.40], [-0.40, 0, 0.40], [0.40, 0, -0.40], [-0.40, 0, -0.40]];
-  ends.forEach((e) => beam([0, 0.005, 0], e, 0.045, 0.036, arm));
-  ends.forEach((e) => {
-    prism(e[0], 0.02, e[2], 0.042, 0.085, 10, dark);
-    prism(e[0], 0.105, e[2], 0.155, 0.006, 18, [0.72, 0.78, 0.86], 0.24);
-    prism(e[0], 0.105, e[2], 0.018, 0.02, 8, [0.5, 0.55, 0.62], 0.7);
+  // hull: a slab with a raised canopy and a nose taper
+  box(0, 0.02, 0, 0.30, 0.085, 0.20, shell);
+  box(0.02, 0.075, 0, 0.20, 0.055, 0.15, matte);
+  box(-0.16, 0.02, 0, 0.05, 0.06, 0.13, matte);
+  box(0.14, 0.005, 0, 0.07, 0.03, 0.16, carbon);
+
+  // four arms and their motor stacks
+  const ends = [[0.34, 0.34], [-0.34, 0.34], [0.34, -0.34], [-0.34, -0.34]];
+  ends.forEach(([ex, ez]) => {
+    beam([0, 0.005, 0], [ex, 0.02, ez], 0.038, 0.026, carbon);
+    beam([ex * 0.55, 0.012, ez * 0.55], [ex, -0.02, ez], 0.016, 0.012, metal);
+    prism(ex, 0.025, ez, 0.040, 0.052, 10, metal);
+    prism(ex, 0.077, ez, 0.036, 0.010, 10, matte);
+    prism(ex, 0.087, ez, 0.012, 0.016, 8, metal);
+    // two blades, spinning
+    for (let b = 0; b < 2; b++) {
+      const ang = propPhase + b * Math.PI + (ex > 0 ? 0.4 : 0) + (ez > 0 ? 0.9 : 0);
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const r0 = 0.018, r1 = 0.155, wd = 0.030;
+      const nx2 = -sa * wd / 2, nz2 = ca * wd / 2;
+      quad(
+        [ex + ca * r0 + nx2, 0.100, ez + sa * r0 + nz2],
+        [ex + ca * r1 + nx2 * 0.5, 0.103, ez + sa * r1 + nz2 * 0.5],
+        [ex + ca * r1 - nx2 * 0.5, 0.103, ez + sa * r1 - nz2 * 0.5],
+        [ex + ca * r0 - nx2, 0.100, ez + sa * r0 - nz2],
+        [0.62, 0.68, 0.76], 0.30
+      );
+    }
   });
-  // camera pod under the hull
-  box(0, -0.10, 0.01, 0.115, 0.075, 0.115, [0.17, 0.18, 0.22]);
-  prism(0, -0.165, 0.045, 0.032, 0.02, 12, lens, 0.95);
-  // skids
-  [[-0.14, 0.26], [0.14, 0.26]].forEach(([x, zl]) => {
-    beam([x, -0.19, -zl / 2], [x, -0.19, zl / 2], 0.022, 0.022, [0.13, 0.14, 0.17]);
-    beam([x, -0.13, -0.06], [x, -0.19, -0.11], 0.018, 0.018, [0.13, 0.14, 0.17]);
-    beam([x, -0.13, 0.06], [x, -0.19, 0.11], 0.018, 0.018, [0.13, 0.14, 0.17]);
+
+  // gimbal: yoke, camera body, lens and glass
+  box(0.02, -0.075, 0, 0.10, 0.045, 0.10, matte);
+  box(0.02, -0.125, 0.035, 0.095, 0.062, 0.085, [0.165, 0.175, 0.20]);
+  prism(0.02, -0.145, 0.082, 0.030, 0.022, 12, glass, 0.95);
+  box(0.02, -0.145, 0.098, 0.048, 0.048, 0.006, [0.35, 0.45, 0.55], 0.55);
+
+  // landing gear: two skids on four struts
+  [[-0.10], [0.10]].forEach(([sx]) => {
+    beam([sx, -0.075, -0.16], [sx, -0.20, -0.16], 0.016, 0.016, carbon);
+    beam([sx, -0.075, 0.16], [sx, -0.20, 0.16], 0.016, 0.016, carbon);
+    beam([sx, -0.205, -0.19], [sx, -0.205, 0.19], 0.022, 0.020, carbon);
   });
+
   return F;
 }
 
-function spinSkopos(canvas, out) {
+function flySkopos(canvas, out) {
   const ctx = canvas.getContext('2d');
   const MONO = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
-  const FACES = skoposScene();
-  let W = 1200, H = 660, yaw = 0.62, pitch = -0.40, auto = true, drag = null, last = 0;
-  const L = (() => { const v = [-0.45, 0.82, 0.36], m = Math.hypot(...v); return v.map((x) => x / m); })();
+  const L = (() => { const v = [-0.42, 0.80, 0.42], m = Math.hypot(...v); return v.map((x) => x / m); })();
+  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const mask = new Uint8Array(100 * 70);
+  const STILL = 0.62;
+  let W = 1200, H = 660, yaw = 0.38, pitch = 0.52, drag = null, last = 0;
+  let mission = STILL, propPhase = 0;
+
+  const rot = (p) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = p[0] * cy - p[1] * sy;
+    const y1 = p[0] * sy + p[1] * cy;
+    return [x1, y1 * cp - p[2] * sp, y1 * sp + p[2] * cp];
+  };
 
   function size() {
     const r = canvas.getBoundingClientRect();
@@ -1265,138 +1364,224 @@ function spinSkopos(canvas, out) {
     return true;
   }
 
-  const rot = (p) => {
-    const cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const x1 = p[0] * cy - p[2] * sy;
-    const z1 = p[0] * sy + p[2] * cy;
-    const y2 = p[1] * cp - z1 * sp;
-    const z2 = p[1] * sp + z1 * cp;
-    return [x1, y2, z2];
-  };
-
-  function frame(now) {
-    if (!size()) { requestAnimationFrame(frame); return; }
-    const dt = last ? Math.min(48, now - last) : 16;
-    last = now;
-    if (auto && !drag) yaw += dt * 0.00016;
-
+  function paint(now) {
+    if (!size()) return;
+    const SITE = siteData();
+    const mobile = W < 700;
     ctx.clearRect(0, 0, W, H);
-    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.74);
-    const D = 3.4;
-    const cx = W / 2, cy = H * (W > 700 ? 0.40 : 0.30);
-    const proj = (p) => {
-      const q = rot(p);
-      const f = D / (D + q[2]);
-      return [cx + q[0] * f * S, cy - q[1] * f * S, q[2]];
-    };
+    ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
 
-    // ground: five survey passes and the nadir footprint
-    const gy = -0.66;
-    const line = (a, b, alpha, w) => {
-      const A = proj([a[0], gy, a[2]]), B = proj([b[0], gy, b[2]]);
-      ctx.strokeStyle = `rgba(150,182,222,${alpha})`; ctx.lineWidth = w || 1;
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-    };
-    for (let i = -3; i <= 3; i++) line([i * 0.7, 0, -2.2], [i * 0.7, 0, 2.2], 0.035);
-    for (let i = -3; i <= 3; i++) line([-2.1, 0, i * 0.7], [2.1, 0, i * 0.7], 0.035);
-    const track = (z, nadir) => {
-      const A = proj([-1.9, gy, z]), B = proj([1.9, gy, z]);
-      ctx.setLineDash(nadir ? [] : [6, 5]);
-      ctx.strokeStyle = nadir ? 'rgba(150,190,240,0.66)' : 'rgba(150,182,222,0.46)';
-      ctx.lineWidth = nadir ? 1.7 : 1.3;
+    // camera: fit the site and the aircraft envelope into the frame
+    const corners = [];
+    [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
+    let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+    corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
+    const padT = mobile ? 58 : 84, padB = mobile ? 92 : 104, padX = mobile ? 12 : 34;
+    const S = 0.97 * Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
+    const ox = (W - (mxx - mnx) * S) / 2 - mnx * S;
+    const oy = padT + (H - padT - padB - (mxy - mny) * S) / 2 - mny * S;
+    const P = (x, y, z) => { const q = rot([x, y, z]); return [q[0] * S + ox, q[1] * S + oy, q[2]]; };
+
+    const st = skoposPassAt(mission);
+    skoposCover(mission, mask);
+
+    // site footprint, always drawn, so an unflown site reads as a surveyed area and not a void
+    const foot = [[0, 0], [SITE.w, 0], [SITE.w, SITE.h], [0, SITE.h]].map(([x, y]) => P(x, y, 0));
+    ctx.beginPath();
+    foot.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(233,236,242,0.10)'; ctx.lineWidth = 0.8; ctx.stroke();
+
+    // the reconstruction: the mesh's own cells, drawn only where a pass has already flown them
+    const quads = [];
+    const step = 2;
+    for (let j = 0; j + step < SITE.ny; j += step) {
+      for (let i = 0; i + step < SITE.nx; i += step) {
+        const m = mask[j * SITE.nx + i];
+        if (!m) continue;
+        const z00 = SITE.Z(i, j), z10 = SITE.Z(i + step, j), z11 = SITE.Z(i + step, j + step), z01 = SITE.Z(i, j + step);
+        if (z00 == null || z10 == null || z11 == null || z01 == null) continue;
+        const x0 = i * SITE.step, y0 = j * SITE.step;
+        const x1 = x0 + step * SITE.step, y1 = y0 + step * SITE.step;
+        const n = [(z00 - z10 + z01 - z11) * 0.5, (z00 - z01 + z10 - z11) * 0.5, step * SITE.step];
+        const nn = Math.hypot(...n) || 1;
+        const lit = Math.max(0.18, Math.abs((n[0] / nn) * L[0] + (n[1] / nn) * L[1] + (n[2] / nn) * L[2]));
+        const hz = (z00 + z10 + z11 + z01) / 4 / 36.84;
+        const c = P((x0 + x1) / 2, (y0 + y1) / 2, (z00 + z10 + z11 + z01) / 4);
+        quads.push({
+          z: c[2],
+          pts: [P(x0, y0, z00), P(x1, y0, z10), P(x1, y1, z11), P(x0, y1, z01)],
+          fill: `rgba(${Math.round(20 + 118 * hz + 54 * lit)},${Math.round(27 + 122 * hz + 56 * lit)},${Math.round(38 + 130 * hz + 58 * lit)},0.94)`,
+          edge: m & 2 ? 'rgba(198,214,236,0.16)' : 'rgba(198,214,236,0.07)',
+        });
+        // the walls: a step the obliques had to see, or the domain edge falling away
+        if (m & 2) {
+          const zr = SITE.Z(i + step, j), zd = SITE.Z(i, j + step);
+          if (zr != null && Math.abs(zr - z00) > 1.4) {
+            const zl = Math.min(zr, z00);
+            quads.push({ z: P(x1, y0, zl)[2], pts: [P(x1, y0, z00), P(x1, y0, zr), P(x1, y1, zr), P(x1, y1, z00)], fill: 'rgba(44,52,66,0.92)', edge: 'rgba(198,214,236,0.14)' });
+          }
+          if (zd != null && Math.abs(zd - z00) > 1.4) {
+            quads.push({ z: P(x0, y1, Math.min(zd, z00))[2], pts: [P(x0, y1, z00), P(x1, y1, z00), P(x1, y1, zd), P(x0, y1, zd)], fill: 'rgba(38,46,60,0.92)', edge: 'rgba(198,214,236,0.14)' });
+          }
+        }
+      }
+    }
+    quads.sort((a, b) => b.z - a.z);
+    quads.forEach((q) => {
+      ctx.beginPath();
+      q.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.closePath();
+      ctx.fillStyle = q.fill; ctx.fill();
+      ctx.strokeStyle = q.edge; ctx.lineWidth = 0.6; ctx.stroke();
+    });
+
+    // the pass tracks, and the one that is flying now
+    SKOPOS_PASSES.forEach((p, k) => {
+      const A = P(p.from[0], p.from[1], 0), B = P(p.to[0], p.to[1], 0);
+      const active = k === st.k;
+      const done = k < st.k;
+      ctx.setLineDash(p.kind === 'nadir' ? [] : [6, 5]);
+      ctx.strokeStyle = active ? 'rgba(190,220,255,0.85)' : done ? 'rgba(150,182,222,0.30)' : 'rgba(150,182,222,0.14)';
+      ctx.lineWidth = active ? 1.8 : 1;
       ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
       ctx.setLineDash([]);
-      const dx = B[0] - A[0], dy = B[1] - A[1], m = Math.hypot(dx, dy) || 1;
-      const tx = (-dy / m) * 5, ty2 = (dx / m) * 5;
-      [A, B].forEach((P) => {
-        ctx.beginPath(); ctx.moveTo(P[0] - tx, P[1] - ty2); ctx.lineTo(P[0] + tx, P[1] + ty2); ctx.stroke();
+      [A, B].forEach((Q) => {
+        const dx = B[0] - A[0], dy = B[1] - A[1], m2 = Math.hypot(dx, dy) || 1;
+        const tx2 = (-dy / m2) * 5, ty2 = (dx / m2) * 5;
+        ctx.beginPath(); ctx.moveTo(Q[0] - tx2, Q[1] - ty2); ctx.lineTo(Q[0] + tx2, Q[1] + ty2); ctx.stroke();
       });
-    };
-    track(0.18, true); track(0.58, true);
-    track(1.02, false); track(1.42, false); track(1.82, false);
-    // nadir footprint directly under the aircraft
-    const fp = [[-0.42, gy, -0.32], [0.42, gy, -0.32], [0.42, gy, 0.32], [-0.42, gy, 0.32]];
-    ctx.beginPath();
-    fp.forEach((p, i) => { const q = proj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(150,190,240,0.28)'; ctx.lineWidth = 1; ctx.stroke();
+      if (active) {
+        const u = st.q;
+        const px = p.from[0] + (p.to[0] - p.from[0]) * u;
+        const py = p.from[1] + (p.to[1] - p.from[1]) * u;
+        const G = P(px, py, 0);
+        ctx.strokeStyle = 'rgba(190,220,255,0.28)'; ctx.lineWidth = 1;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(G[0], G[1]); ctx.lineTo(P(px, py, p.from[2])[0], P(px, py, p.from[2])[1]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
 
-    // aircraft: painter-sorted, lambert shaded
-    const list = FACES.map((f) => {
-      const pr = f.p.map(proj);
+    // the aircraft, and the shadow it throws on the surface below it
+    const p = st.p;
+    const ax = p.from[0] + (p.to[0] - p.from[0]) * st.q;
+    const ay = p.from[1] + (p.to[1] - p.from[1]) * st.q;
+    const az = p.from[2] + Math.sin(mission * 26) * 0.5;
+    const heading = Math.atan2(p.to[1] - p.from[1], p.to[0] - p.from[0]);
+    const bodyYaw = -heading + Math.PI / 2;
+    const bodyPitch = p.kind === 'oblique' ? -0.42 : 0;
+    const SCALE = mobile ? 9.6 : 9.0;
+    const gi = Math.max(0, Math.min(SITE.nx - 1, Math.round(ax / SITE.step)));
+    const gj = Math.max(0, Math.min(SITE.ny - 1, Math.round(ay / SITE.step)));
+    const gz = SITE.Z(gi, gj) || 0;
+    const GP = P(ax, ay, gz);
+    const sg = ctx.createRadialGradient(GP[0], GP[1], 1, GP[0], GP[1], Math.max(8, S * 2.6));
+    sg.addColorStop(0, 'rgba(0,0,0,0.42)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(GP[0], GP[1], Math.max(8, S * 2.6), Math.max(4, S * 1.1), 0, 0, 7);
+    ctx.fill();
+    const xf = (v) => {
+      const cy = Math.cos(bodyYaw), sy = Math.sin(bodyYaw);
+      const cp = Math.cos(bodyPitch), sp = Math.sin(bodyPitch);
+      const x1 = v[0] * cy - v[2] * sy;
+      const z1 = v[0] * sy + v[2] * cy;
+      const y2 = v[1] * cp - z1 * sp;
+      const z2 = v[1] * sp + z1 * cp;
+      return [ax + x1 * SCALE, ay + y2 * SCALE, az + z2 * SCALE];
+    };
+    const faces = skoposAirframe(propPhase).map((f) => {
+      const pr = f.p.map((v) => P(...xf(v)));
       const z = pr.reduce((s, q) => s + q[2], 0) / pr.length;
       const u = [f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1], f.p[1][2] - f.p[0][2]];
       const v = [f.p[2][0] - f.p[0][0], f.p[2][1] - f.p[0][1], f.p[2][2] - f.p[0][2]];
       let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const m = Math.hypot(...n) || 1; n = n.map((x) => x / m);
-      const d = Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
-      return { pr, z, k: 0.34 + 0.66 * d, c: f.c, a: f.a };
+      const m = Math.hypot(...n) || 1;
+      const d = Math.abs((n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / m);
+      const up = n[1] / m;
+      const k = (0.22 + 1.05 * d) * (up > 0.45 ? 1.34 : 1);
+      return { pr, z, k, c: f.c, a: f.a };
     }).sort((a, b) => b.z - a.z);
-
-    list.forEach((f) => {
+    faces.forEach((f) => {
       const [r, g, b] = f.c;
       ctx.beginPath();
       f.pr.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
       ctx.closePath();
-      ctx.fillStyle = `rgba(${Math.round(r * f.k * 255)},${Math.round(g * f.k * 255)},${Math.round(b * f.k * 255)},${f.a})`;
+      ctx.fillStyle = `rgba(${Math.round(Math.min(255, r * f.k * 255))},${Math.round(Math.min(255, g * f.k * 255))},${Math.round(Math.min(255, b * f.k * 255))},${f.a})`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(190,205,225,${0.05 * f.a})`;
-      ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.strokeStyle = `rgba(198,214,236,${0.06 * f.a})`;
+      ctx.lineWidth = 0.6; ctx.stroke();
     });
 
     // annotation
-    const cam = proj([0, -0.19, 0.06]);
-    const camLab = W < 700 ? [W - 86, H * 0.60] : [cam[0] + 70, cam[1] + 38];
-    const tip = proj([0.40, 0.02, 0.40]);
-    const gl = proj([0.9, gy, 1.1]);
-    ctx.font = MONO(10); ctx.fillStyle = 'rgba(233,236,242,0.62)';
+    const airP = P(ax, ay, az);
+    ctx.font = MONO(mobile ? 8.5 : 9.5);
+    ctx.fillStyle = 'rgba(233,236,242,0.62)';
     ctx.textAlign = 'left';
-    ctx.strokeStyle = 'rgba(233,236,242,0.26)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(cam[0] + 4, cam[1] + 4); ctx.lineTo(camLab[0] - 6, camLab[1] - 4); ctx.stroke();
-    ctx.fillText('CAMERA', camLab[0], camLab[1]);
-    if (W < 700) {
-      ctx.beginPath(); ctx.moveTo(16, 22); ctx.lineTo(tip[0], tip[1] - 8); ctx.stroke();
-      ctx.fillText('AIRFRAME · REPRESENTATIVE', 20, 26);
-    } else {
-      ctx.beginPath(); ctx.moveTo(tip[0] + 10, tip[1] - 6); ctx.lineTo(tip[0] + 60, tip[1] - 30); ctx.stroke();
-      ctx.fillText('AIRFRAME · REPRESENTATIVE', tip[0] + 66, tip[1] - 32);
-    }
-    ctx.fillStyle = 'rgba(233,236,242,0.45)';
-    const lx = 26, ly = H - 26;
-    ctx.fillText('FIVE PASSES', lx, ly - 16);
-    ctx.strokeStyle = 'rgba(150,190,240,0.66)'; ctx.lineWidth = 1.7; ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(lx, ly - 5); ctx.lineTo(lx + 26, ly - 5); ctx.stroke();
-    ctx.fillStyle = 'rgba(233,236,242,0.5)';
-    ctx.fillText('NADIR ×2 · 25 / 40 M', lx + 34, ly - 1);
-    ctx.strokeStyle = 'rgba(150,182,222,0.5)'; ctx.lineWidth = 1.3; ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.moveTo(lx, ly + 15); ctx.lineTo(lx + 26, ly + 15); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(233,236,242,0.5)';
-    ctx.fillText('OBLIQUE ×3 · 35°', lx + 34, ly + 19);
-    ctx.strokeStyle = 'rgba(233,236,242,0.22)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(lx + 214, ly - 4); ctx.lineTo(gl[0], gl[1]); ctx.stroke();
+    ctx.strokeStyle = 'rgba(233,236,242,0.24)'; ctx.lineWidth = 1;
+    const alx = mobile ? 14 : Math.max(24, Math.min(W - 210, airP[0] + 54));
+    const aly = mobile ? 22 : Math.max(20, Math.min(H - 150, airP[1] - 42));
+    ctx.beginPath();
+    ctx.moveTo(mobile ? 46 : airP[0] + 6, mobile ? 18 : airP[1] - 6);
+    ctx.lineTo(alx - 4, aly + 2);
+    ctx.stroke();
+    ctx.fillText('AIRFRAME · REPRESENTATIVE', alx, aly);
 
-    requestAnimationFrame(frame);
+    // legend: the five passes, the flying one lit
+    const lx = mobile ? 14 : 26;
+    let ly = H - (mobile ? 88 : 100);
+    ctx.fillStyle = 'rgba(233,236,242,0.42)';
+    ctx.fillText('FIVE PASSES', lx, ly - 14);
+    SKOPOS_PASSES.forEach((p, k) => {
+      const active = k === st.k;
+      ctx.strokeStyle = active ? 'rgba(190,220,255,0.9)' : 'rgba(150,182,222,0.26)';
+      ctx.lineWidth = active ? 1.8 : 1;
+      ctx.setLineDash(p.kind === 'nadir' ? [] : [5, 4]);
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 20, ly); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = active ? 'rgba(233,236,242,0.85)' : 'rgba(233,236,242,0.40)';
+      ctx.fillText(`${k + 1} · ${p.label}`, lx + 27, ly + 3);
+      ly += mobile ? 14 : 16;
+    });
+    ctx.fillStyle = 'rgba(233,236,242,0.30)';
+    ctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
   }
 
-  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; auto = false; canvas.setPointerCapture(e.pointerId); });
+  function loop(now) {
+    const dt = last ? Math.min(50, now - last) : 16;
+    last = now;
+    mission = (mission + dt / 26000) % 1;
+    propPhase += dt * 0.028;
+    paint(now);
+    requestAnimationFrame(loop);
+  }
+
+  if (reduce) {
+    requestAnimationFrame(() => paint(0));
+    window.addEventListener('resize', () => paint(0));
+  } else {
+    requestAnimationFrame(() => { paint(0); requestAnimationFrame(loop); });
+  }
+
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    yaw += (e.clientX - drag.x) * 0.008;
-    pitch = Math.max(-0.9, Math.min(0.35, pitch - (e.clientY - drag.y) * 0.004));
+    yaw += (e.clientX - drag.x) * 0.007;
+    pitch = Math.max(0.12, Math.min(0.96, pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
+    if (reduce) paint(0);
   });
   canvas.addEventListener('pointerup', () => { drag = null; });
   canvas.addEventListener('pointercancel', () => { drag = null; });
-  requestAnimationFrame(frame);
 }
 
 const skoposEl = document.getElementById('skopos-canvas');
 const skoposRead = document.getElementById('skopos-read');
 if (skoposEl && skoposRead) {
   const skoposOut = readout(skoposRead);
-  spinSkopos(skoposEl, skoposOut);
+  flySkopos(skoposEl, skoposOut);
   skoposOut.idle();
 }
 
@@ -1648,81 +1833,7 @@ if (aimcCanvasEl && aimcReadEl) {
 }
 
 /* AIMC results: three plots from the public AIMC-project results files. */
-(function aimcResults() {
-  const figs = document.querySelectorAll('#aimc-results .res, #slam-results .res');
-  if (!figs.length) return;
-  const NS = 'http://www.w3.org/2000/svg';
-  const W = 340, H = 212, L = 48, R = 78, T = 14, B = 44;
-  const ink = (a) => `rgba(233,236,242,${a})`;
-
-  const el = (tag, attrs, text) => {
-    const n = document.createElementNS(NS, tag);
-    for (const k in attrs) n.setAttribute(k, attrs[k]);
-    if (text != null) n.textContent = text;
-    return n;
-  };
-
-  function scale(cfg, px0, px1, invert) {
-    const { min, max, log } = cfg;
-    const t = log
-      ? (v) => (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min))
-      : (v) => (v - min) / (max - min);
-    return (v) => (invert ? px1 - t(v) * (px1 - px0) : px0 + t(v) * (px1 - px0));
-  }
-
-  function ticks(cfg) {
-    const out = [];
-    if (cfg.log) {
-      const a = Math.ceil(Math.log10(cfg.min)), b = Math.floor(Math.log10(cfg.max));
-      for (let e = a; e <= b; e++) out.push({ v: Math.pow(10, e), label: '1e' + e });
-    } else {
-      (cfg.ticks || []).forEach((v) => out.push({ v, label: String(v) }));
-    }
-    return out;
-  }
-
-  function plotDots(fig, spec) {
-    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
-    const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
-    const sy = scale(spec.y, y0, y1, true);
-    svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
-    const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
-    ticks(spec.y).forEach((t) => {
-      const y = sy(t.v);
-      svg.appendChild(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink(0.055), 'stroke-width': 1 }));
-      svg.appendChild(el('text', { x: x0 - 7, y: y + 3, 'text-anchor': 'end', ...tickFont }, t.label));
-    });
-    svg.appendChild(el('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
-    svg.appendChild(el('line', { x1: x0, x2: x0, y1: y0, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
-    svg.appendChild(el('text', { x: 10, y: (y0 + y1) / 2, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em', transform: `rotate(-90 10 ${(y0 + y1) / 2})` }, spec.y.label));
-    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: H - 8, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em' }, spec.x.label));
-    const n = spec.cats.length, step = (x1 - x0) / n;
-    spec.cats.forEach((c, i) => {
-      const cx = x0 + step * (i + 0.5);
-      svg.appendChild(el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: ink(0.03), 'stroke-width': 1 }));
-      svg.appendChild(el('text', { x: cx, y: y1 + 14, 'text-anchor': 'middle', ...tickFont }, c));
-    });
-    spec.series.forEach((s2, si) => {
-      const off = spec.series.length > 1 ? (si === 0 ? -step * 0.13 : step * 0.13) : 0;
-      s2.vals.forEach((arr, i) => {
-        const cx = x0 + step * (i + 0.5) + off;
-        const sorted = arr.slice().sort((a, b) => a - b);
-        const mid = sorted[Math.floor(sorted.length / 2)];
-        svg.appendChild(el('line', { x1: cx - step * 0.16, x2: cx + step * 0.16, y1: sy(mid), y2: sy(mid), stroke: s2.primary ? 'rgba(178,206,242,0.55)' : ink(0.22), 'stroke-width': 1 }));
-        arr.forEach((v) => svg.appendChild(el('circle', s2.primary ? { cx, cy: sy(v), r: 2.1, fill: 'rgba(178,206,242,0.9)' } : { cx, cy: sy(v), r: 2.2, fill: 'none', stroke: ink(0.42), 'stroke-width': 1 })));
-      });
-    });
-    fig.appendChild(svg);
-    const cap = document.createElement('figcaption');
-    cap.textContent = spec.caption;
-    const sub = document.createElement('span');
-    sub.textContent = spec.sub;
-    cap.appendChild(sub);
-    fig.appendChild(cap);
-  }
-
-
-  /* Reconstructed surface, sampled at 0.5 m from survey_mesh.obj (70 x 100 cells). */
+/* Reconstructed surface, sampled at 0.5 m from survey_mesh.obj (70 x 100 cells). */
 const MESH = [
 'QPPPOPPPOPQPPPONOOPPPPPQPPQPPOOOPOOOOOOOOPPPOPPPOPPOPQOOPOOPOOPPPPOOPQ',
 'PMLLJJLLIJLIJJJHJIIJGGIKKKLIJJJJKJJJJJJJJKJJJJJJHIJHIJJJJJILJILLLLJJLP',
@@ -1825,6 +1936,82 @@ const MESH = [
 'TIzzFBzzBCzzEDEEBCCACCBBCDCDDDDCDDEEEEEEGEDFGEGEGHGIFFGGGHFGGHFEFEFGPT',
 'TPOQQSQQQPQPORRRQQQQRSPPRSOSRSRRSSTSTTTTTSRSQRRRSSTRSSQRTUVTVUUUUTUUTU'
 ].join('\n');
+
+(function aimcResults() {
+  const figs = document.querySelectorAll('#aimc-results .res, #slam-results .res');
+  if (!figs.length) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 340, H = 212, L = 48, R = 78, T = 14, B = 44;
+  const ink = (a) => `rgba(233,236,242,${a})`;
+
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  function scale(cfg, px0, px1, invert) {
+    const { min, max, log } = cfg;
+    const t = log
+      ? (v) => (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min))
+      : (v) => (v - min) / (max - min);
+    return (v) => (invert ? px1 - t(v) * (px1 - px0) : px0 + t(v) * (px1 - px0));
+  }
+
+  function ticks(cfg) {
+    const out = [];
+    if (cfg.log) {
+      const a = Math.ceil(Math.log10(cfg.min)), b = Math.floor(Math.log10(cfg.max));
+      for (let e = a; e <= b; e++) out.push({ v: Math.pow(10, e), label: '1e' + e });
+    } else {
+      (cfg.ticks || []).forEach((v) => out.push({ v, label: String(v) }));
+    }
+    return out;
+  }
+
+  function plotDots(fig, spec) {
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
+    const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
+    const sy = scale(spec.y, y0, y1, true);
+    svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
+    const tickFont = { 'font-size': 8, fill: ink(0.38), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
+    ticks(spec.y).forEach((t) => {
+      const y = sy(t.v);
+      svg.appendChild(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink(0.055), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: x0 - 7, y: y + 3, 'text-anchor': 'end', ...tickFont }, t.label));
+    });
+    svg.appendChild(el('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: x0, x2: x0, y1: y0, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
+    svg.appendChild(el('text', { x: 10, y: (y0 + y1) / 2, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em', transform: `rotate(-90 10 ${(y0 + y1) / 2})` }, spec.y.label));
+    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: H - 8, 'text-anchor': 'middle', ...tickFont, fill: ink(0.5), 'letter-spacing': '0.1em' }, spec.x.label));
+    const n = spec.cats.length, step = (x1 - x0) / n;
+    spec.cats.forEach((c, i) => {
+      const cx = x0 + step * (i + 0.5);
+      svg.appendChild(el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: ink(0.03), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: cx, y: y1 + 14, 'text-anchor': 'middle', ...tickFont }, c));
+    });
+    spec.series.forEach((s2, si) => {
+      const off = spec.series.length > 1 ? (si === 0 ? -step * 0.13 : step * 0.13) : 0;
+      s2.vals.forEach((arr, i) => {
+        const cx = x0 + step * (i + 0.5) + off;
+        const sorted = arr.slice().sort((a, b) => a - b);
+        const mid = sorted[Math.floor(sorted.length / 2)];
+        svg.appendChild(el('line', { x1: cx - step * 0.16, x2: cx + step * 0.16, y1: sy(mid), y2: sy(mid), stroke: s2.primary ? 'rgba(178,206,242,0.55)' : ink(0.22), 'stroke-width': 1 }));
+        arr.forEach((v) => svg.appendChild(el('circle', s2.primary ? { cx, cy: sy(v), r: 2.1, fill: 'rgba(178,206,242,0.9)' } : { cx, cy: sy(v), r: 2.2, fill: 'none', stroke: ink(0.42), 'stroke-width': 1 })));
+      });
+    });
+    fig.appendChild(svg);
+    const cap = document.createElement('figcaption');
+    cap.textContent = spec.caption;
+    const sub = document.createElement('span');
+    sub.textContent = spec.sub;
+    cap.appendChild(sub);
+    fig.appendChild(cap);
+  }
+
+
+  
 
   function plotMesh(fig, spec) {
     const rows = spec.grid.split('\n');
