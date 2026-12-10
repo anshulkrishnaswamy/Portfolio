@@ -319,16 +319,25 @@ footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid va
 footer a:hover { border-color: var(--ink); }
 .foot-row { display: grid; gap: 10px; width: 100%; }
 .foot-row a {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 13px 16px;
   border: 1px solid var(--hair);
   color: var(--ink);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
   font-size: 12px;
   letter-spacing: 0.04em;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  transition: border-color 160ms ease, background-color 160ms ease, text-decoration-color 180ms ease;
 }
-.foot-row a:hover { border-color: rgba(233, 236, 242, 0.42); background-color: rgba(233, 236, 242, 0.035); }
+.foot-row a:hover, .foot-row a:focus-visible { border-color: rgba(233, 236, 242, 0.42); background-color: rgba(233, 236, 242, 0.035); text-decoration-color: currentColor; }
+.foot-row a::after { content: none; }
+@media (max-width: 900px) {
+  .foot-row a::after { content: "\2197"; margin-left: 12px; font-size: 11.5px; letter-spacing: 0; color: rgba(154, 163, 178, 0.85); }
+}
 @media (prefers-reduced-motion: reduce) { .foot-row a { transition: none; } }
 
 @media (max-width: 900px) {
