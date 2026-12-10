@@ -566,8 +566,10 @@ footer {
    Source and licence: assets/CREDITS.md */
 .stand {
   background-color: #0b0c10;
+  /* the same scrim as the compute bay, blue held to the bay's reading: the card shows a warmer
+     stretch of the same crop, so the scrim carries the extra blue rather than the surface drifting */
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
+    linear-gradient(180deg, rgba(9, 11, 16, 0.80), rgba(7, 9, 16, 0.86)),
     url("assets/concrete-slab.jpg");
   background-size: cover, cover;
   background-position: center, center;
