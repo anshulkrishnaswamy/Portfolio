@@ -709,12 +709,20 @@ const MENTORS = [
     name: 'Srinivas Katta',
     cred: 'Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU',
     quotes: [
-      'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more. He asks the right questions, takes feedback well and follows through on what he commits to. Anshul will bring energy, curiosity and a strong work ethic to any team, and I recommend him without hesitation.',
+      'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more.',
     ],
   },
 ];
 
 const LETTERS = {
+  srini: {
+    name: 'Srinivas Katta',
+    role: 'Founder@RuleZero, Founding Partner@IndusLaw',
+    paras: [
+      'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more. He asks the right questions, takes feedback well and follows through on what he commits to. Anshul will bring energy, curiosity and a strong work ethic to any team, and I recommend him without hesitation.',
+    ],
+    sig: 'Srinivas Katta · Founder@RuleZero · Founding Partner@IndusLaw · BA LLB, NLSIU',
+  },
   srikar: {
     name: 'Srikar Srinath',
     role: 'Staff Applied Research Scientist in AI, Xero Inc.',
