@@ -600,12 +600,52 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.hidden
 
 /* menu */
 const menu = document.getElementById('menu');
-document.getElementById('menu-btn').addEventListener('click', () => {
-  menu.hidden = !menu.hidden;
+const menuBtn = document.getElementById('menu-btn');
+
+function menuClose(refocus) {
+  if (menu.hidden) return;
+  menu.hidden = true;
+  if (refocus) menuBtn.focus();
+}
+
+menuBtn.addEventListener('click', () => {
+  if (menu.hidden) menu.hidden = false;
+  else menuClose(false);
 });
+
 menu.querySelectorAll('a').forEach((a) =>
-  a.addEventListener('click', () => { menu.hidden = true; }),
+  a.addEventListener('click', () => { menuClose(false); }),
 );
+
+/* A press anywhere outside the panel closes it. The press is not intercepted, so it still does
+   whatever it would have done: the dismissal costs nothing and never needs a second press. */
+document.addEventListener('pointerdown', (e) => {
+  if (menu.hidden) return;
+  if (menu.contains(e.target) || menuBtn.contains(e.target)) return;
+  menuClose(false);
+}, { passive: true });
+
+/* Scrolling closes it: a wheel, a finger drag, or the momentum that carries on after the finger
+   lifts, which arrives as further scroll events rather than as a touch. Scrolling the panel
+   itself is not a dismissal, so events that start inside it are ignored. */
+let menuLastY = window.scrollY;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  if (menu.hidden) { menuLastY = y; return; }
+  if (y !== menuLastY) { menuLastY = y; menuClose(false); }
+}, { passive: true });
+window.addEventListener('wheel', (e) => {
+  if (menu.hidden || menu.contains(e.target)) return;
+  menuClose(false);
+}, { passive: true });
+window.addEventListener('touchmove', (e) => {
+  if (menu.hidden || menu.contains(e.target)) return;
+  menuClose(false);
+}, { passive: true });
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); menuClose(true); }
+});
 
 /* background is a single fixed image; nothing moves with scroll */
 
