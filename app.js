@@ -2,7 +2,7 @@
    Space and industrial: real nebula colour in the sky, ink on black below it. */
 
 const INK = '#e9ecf2';
-const hair = (a) => `rgba(233,236,242,${a})`;
+const hair = (a) => `rgba(233,236,242,${a * 0.42})`;
 function mulberry(seed) {
   let a = seed >>> 0;
   return function () {
@@ -261,12 +261,13 @@ function drawAimc(ctx, W, H) {
       ctx.fillRect(x - w / 2, y - hh / 2, w, hh);
       ctx.strokeStyle = 'rgba(5,7,12,0.9)';
       ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
       ctx.strokeRect(x - w / 2 + 0.5, y - hh / 2 + 0.5, w - 1, hh - 1);
     }
   }
 
   // array boundary
-  ctx.strokeStyle = hair(0.22);
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, right - left, bot - top);
 
@@ -299,7 +300,7 @@ function drawAimc(ctx, W, H) {
     const y = my + (mh / layers.length) * i;
     ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.14)' : 'rgba(233,236,242,0.05)';
     ctx.fillRect(mx, y, mw, mh / layers.length - 3);
-    ctx.strokeStyle = hair(0.22);
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 3);
     ctx.fillStyle = hair(0.42);
     ctx.font = '500 8px "GT America", system-ui, sans-serif';
@@ -421,6 +422,7 @@ function drawStand(canvas, i, phase) {
   ctx.fillStyle = pg;
   ctx.fillRect(cx - slabW / 2, slabY, slabW, slabH);
   ctx.strokeStyle = 'rgba(214,210,200,0.30)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
   ctx.strokeRect(cx - slabW / 2 + 0.5, slabY + 0.5, slabW - 1, slabH - 1);
   ctx.fillStyle = 'rgba(222,218,208,0.16)';
   ctx.fillRect(cx - slabW / 2, slabY - 3, slabW, 3);

@@ -402,7 +402,10 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
 .plate, .stand, .readout {
   /* one material for the whole page: a single crop of the wall, one tint, one scrim.
      The edge is a dark line rather than a light one, so the panel has no bright rim. */
-  border: 1px solid rgba(0, 0, 0, 0.55);
+  /* no border at all: a 1px translucent edge let the slab and the caption bar paint under it and
+     read as a bright hairline down both sides. The material ends on the page, nothing under an edge. */
+  border: 0;
+  background-clip: padding-box;
   background-color: #0b0c10;
   background-image:
     linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
@@ -417,9 +420,9 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
 .plate.space canvas { background: transparent; cursor: grab; }
 .plate.space canvas:active { cursor: grabbing; }
 @media (max-width: 640px) { .plate.space canvas { aspect-ratio: 1 / 1; } }
-.plate canvas { border-bottom: 1px solid var(--conc-line); }
+.plate canvas { border-bottom: 1px solid rgba(0, 0, 0, 0.5); }
 @media (max-width: 640px) { #aimc-canvas { aspect-ratio: 3 / 5; } }
-.readout { border-top: 0; }
+.readout { border-top: 0; background-clip: padding-box; }
 /* The compute bay readout takes the same slab as the referral cards, held lower because the
    block carries a heading, a paragraph and the constraint box. The field is a joint-free stretch
    of the same photograph; the formwork joint is cut from the same wall and set into the bottom
