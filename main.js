@@ -13637,7 +13637,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ctx.fillText(String(n), cx, h2 * 0.115);
       }
     }
-    const tlY = h2 - (w2 >= 768 ? 66 : 20);
+    const tlY = h2 - (w2 >= 768 ? 100 : 84);
     const tlX0 = 16;
     const tlX1 = w2 - 16;
     const span = tlX1 - tlX0;
