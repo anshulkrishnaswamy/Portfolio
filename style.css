@@ -326,7 +326,6 @@ footer a:hover { border-color: var(--ink); }
   .wrap { width: calc(100% - 40px); }
   .stands { grid-template-columns: 1fr; }
   section { padding: 84px 0 30px; }
-  .pin { left: 18px; top: 16px; }
   .menu-btn { right: 16px; top: 14px; }
   .menu { right: 16px; top: 52px; width: min(268px, calc(100vw - 32px)); }
   .letter { padding: 16px; }
