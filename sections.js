@@ -1496,7 +1496,7 @@ function animateAimc(canvas, out) {
   }
 
   function stack(cx, w, top, st, phase, small) {
-    const hTop = H * (small ? 0.07 : 0.105), hOx = H * (small ? 0.19 : 0.34), hBot = H * (small ? 0.07 : 0.105), hSub = H * 0.026;
+    const hTop = H * (small ? 0.075 : 0.115), hOx = H * (small ? 0.20 : 0.38), hBot = H * (small ? 0.075 : 0.115), hSub = H * 0.026;
     const x0 = cx - w / 2, x1 = cx + w / 2;
     // substrate
     ctx.fillStyle = 'rgba(120,132,150,0.12)';
@@ -1549,7 +1549,7 @@ function animateAimc(canvas, out) {
     ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
     const mob = W < 700;
     const w = mob ? W * 0.22 : W * 0.125;
-    const top = mob ? H * 0.13 : H * 0.12;
+    const top = mob ? H * 0.10 : H * 0.10;
     const cxA = mob ? W * 0.28 : W * 0.215;
     const cxB = mob ? W * 0.72 : W * 0.375;
     const sA = 0.5 + 0.5 * Math.sin(st * 2.0);
@@ -1571,7 +1571,7 @@ function animateAimc(canvas, out) {
 
     // subtraction node
     const nx = mob ? W * 0.50 : W * 0.535;
-    const ny = mob ? A.yBot + H * 0.09 : A.yBot + H * 0.08;
+    const ny = mob ? A.yBot + H * 0.075 : A.yBot + H * 0.055;
     ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(A.x1 + 62, A.yBot); ctx.lineTo(nx - 24, ny - 12); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(B.x1 + 62, B.yBot); ctx.lineTo(nx - 24, ny + 12); ctx.stroke();
@@ -1579,48 +1579,77 @@ function animateAimc(canvas, out) {
     ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
     ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.3; ctx.stroke();
     lab('−', nx, ny + 6, 0.85, 'center', 18);
-    if (mob) {
-      ctx.beginPath(); ctx.moveTo(nx, ny + 22); ctx.lineTo(nx, ny + 44); ctx.stroke();
-    } else {
-      ctx.beginPath(); ctx.moveTo(nx + 22, ny); ctx.lineTo(nx + 84, ny); ctx.stroke();
-    }
-    if (mob) lab('G+ − G−', nx + 34, ny + 4, 0.72, 'left', 11);
-    else lab('G+ − G−', nx, ny + 44, 0.72, 'center', 11);
+    lab('G+ − G−', nx, ny + (mob ? 38 : 40), 0.72, 'center', 11);
 
-    // array of pairs, animated row sweep
-    const ax0 = mob ? W * 0.13 : W * 0.62, ax1 = mob ? W * 0.87 : W * 0.95;
-    const ay0 = mob ? ny + H * 0.10 : H * 0.12, ay1 = mob ? H * 0.86 : H * 0.76;
+    // crossbar: one device per crossing, one crossing magnified to show the pair it holds
+    const ax0 = mob ? W * 0.17 : W * 0.585, ax1 = mob ? W * 0.90 : W * 0.945;
+    const ay0 = mob ? H * 0.645 : H * 0.175, ay1 = mob ? H * 0.845 : H * 0.78;
     const cols = 6, rows = 4;
     const cw = (ax1 - ax0) / cols, ch = (ay1 - ay0) / rows;
     const sweep = Math.floor(st * 1.6) % rows;
+    const magR = 1, magC = 3;
+    const lastColX = ax0 + (cols - 1) * cw + cw / 2;
+    const firstRowY = ay0 + ch / 2;
     for (let r = 0; r < rows; r++) {
       const live = r === sweep;
-      ctx.strokeStyle = live ? 'rgba(150,200,245,0.85)' : hair(0.22);
+      const y = ay0 + r * ch + ch / 2;
+      ctx.strokeStyle = live ? 'rgba(150,200,245,0.78)' : hair(0.22);
       ctx.lineWidth = live ? 1.6 : 1;
-      ctx.beginPath(); ctx.moveTo(ax0 - 18, ay0 + r * ch + ch / 2); ctx.lineTo(ax0, ay0 + r * ch + ch / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax0 - 28, y); ctx.lineTo(lastColX, y); ctx.stroke();
+    }
+    for (let c = 0; c < cols; c++) {
+      const x = ax0 + c * cw + cw / 2;
+      ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, firstRowY); ctx.lineTo(x, ay1); ctx.stroke();
+    }
+    for (let r = 0; r < rows; r++) {
+      const live = r === sweep;
       for (let c = 0; c < cols; c++) {
-        const x = ax0 + c * cw, y = ay0 + r * ch;
-        const k = 0.12 + 0.5 * (live ? 1 : 0.35);
+        if (r === magR && c === magC) continue;
+        const x = ax0 + c * cw + cw / 2, y = ay0 + r * ch + ch / 2;
+        const k = 0.18 + 0.44 * (live ? 1 : 0.4);
         ctx.fillStyle = `rgba(168,196,232,${k})`;
-        ctx.fillRect(x + cw * 0.18, y + ch * 0.22, cw * 0.20, ch * 0.56);
-        ctx.fillRect(x + cw * 0.56, y + ch * 0.22, cw * 0.20, ch * 0.56);
+        ctx.fillRect(x - 4, y - 10, 8, 20);
         ctx.strokeStyle = hair(live ? 0.42 : 0.20); ctx.lineWidth = 0.8;
-        ctx.strokeRect(x + cw * 0.18, y + ch * 0.22, cw * 0.20, ch * 0.56);
-        ctx.strokeRect(x + cw * 0.56, y + ch * 0.22, cw * 0.20, ch * 0.56);
+        ctx.strokeRect(x - 4, y - 10, 8, 20);
       }
+    }
+    // the magnified crossing: the pair every stored weight is
+    {
+      const x = ax0 + magC * cw + cw / 2, y = ay0 + magR * ch + ch / 2;
+      const live = magR === sweep;
+      const R = Math.min(cw * 0.60, ch * 0.78);
+      ctx.fillStyle = '#04060b';
+      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = hair(0.34); ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+      const bw = Math.min(R * 0.42, 15), bh = R * 1.05, gap = R * 0.36;
+      for (const dx of [-gap / 2 - bw / 2, gap / 2 + bw / 2]) {
+        ctx.fillStyle = `rgba(176,204,240,${live ? 0.70 : 0.50})`;
+        ctx.fillRect(x + dx - bw / 2, y - bh / 2, bw, bh);
+        ctx.strokeStyle = hair(live ? 0.55 : 0.36); ctx.lineWidth = 0.9;
+        ctx.strokeRect(x + dx - bw / 2, y - bh / 2, bw, bh);
+      }
+      lab('−', x, y + 3, 0.66, 'center', 10);
+      const ty = ay0 - (mob ? 16 : 22);
+      lab(mob ? 'ONE WEIGHT · TWO DEVICES' : 'EVERY STORED WEIGHT IS TWO DEVICES · G+ − G−', (ax0 + lastColX) / 2, ty, 0.50, 'center', 9);
     }
     for (let c = 0; c < cols; c++) {
       const x = ax0 + c * cw + cw / 2;
       ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, ay1); ctx.lineTo(x, ay1 + 18); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, ay1); ctx.lineTo(x, ay1 + (mob ? 12 : 16)); ctx.stroke();
+      const t0y = ay1 + (mob ? 12 : 16);
       ctx.beginPath();
-      ctx.moveTo(x - 7, ay1 + 18); ctx.lineTo(x + 7, ay1 + 18); ctx.lineTo(x, ay1 + 30);
+      ctx.moveTo(x - 6, t0y); ctx.lineTo(x + 6, t0y); ctx.lineTo(x, t0y + 11);
       ctx.closePath();
       ctx.fillStyle = 'rgba(150,172,205,0.22)'; ctx.fill();
       ctx.strokeStyle = hair(0.40); ctx.stroke();
     }
-    lab(mob ? 'COLUMN CONVERTERS' : 'ONE CONVERTER PER COLUMN', (ax0 + ax1) / 2, ay1 + 48, 0.45, 'center', 9);
-    lab('ROW DRIVERS', ax0 - 22, ay0 - 8, 0.45, 'left', 9);
+    const noteY = ay1 + (mob ? 40 : 46);
+    lab('ROOM-TEMPERATURE MVM FRONT END · ONE CONVERTER PER COLUMN', (ax0 + lastColX) / 2, noteY, 0.46, 'center', 8);
+    lab('CRYOGENIC DECISION-TREE CHAIN · NO CONVERTER IN THE PATH', (ax0 + lastColX) / 2, noteY + 15, 0.32, 'center', 8);
+    lab('ROW DRIVERS', ax0 - 28, firstRowY - 12, 0.45, 'left', 9);
 
     anchors = [
       { id: 'device', x: cxA, y: (A.oxTop + A.oxBot) / 2 },
