@@ -561,11 +561,14 @@ requestAnimationFrame(paintStands);
    The excerpt block is measured once and the tallest height is reserved on
    all three cards, so the row cannot move at any width. */
 quoteEls.forEach((el, i) => { el.textContent = MENTORS[i].excerpt; });
+const credEls = [...document.querySelectorAll('.stand .cred')];
 let quoteResizeT = 0;
 function reserveQuoteHeight() {
-  quoteEls.forEach((el) => { el.style.minHeight = '0px'; });
-  const tallest = quoteEls.reduce((m, el) => Math.max(m, el.offsetHeight), 0);
-  quoteEls.forEach((el) => { el.style.minHeight = tallest + 'px'; });
+  [credEls, quoteEls].forEach((group) => {
+    group.forEach((el) => { el.style.minHeight = '0px'; });
+    const tallest = group.reduce((m, el) => Math.max(m, el.offsetHeight), 0);
+    group.forEach((el) => { el.style.minHeight = tallest + 'px'; });
+  });
 }
 reserveQuoteHeight();
 document.fonts?.ready.then(reserveQuoteHeight);

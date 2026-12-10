@@ -94,9 +94,10 @@ body { overflow-x: hidden; }
 .menu[hidden] { display: block; opacity: 0; transform: translateY(-6px) scale(0.98); pointer-events: none; }
 .menu a {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 16px;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 45px;
+  padding: 0 16px 8px;
   color: var(--dim);
   text-decoration: none;
   font-size: 11px;
@@ -237,22 +238,23 @@ h2 {
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
 }
-.stand { position: relative; }
+.stand { position: relative; min-width: 0; }
 .stand canvas { display: block; width: 100%; height: auto; aspect-ratio: 360 / 414; cursor: pointer; }
-.stand-meta { padding: 12px 2px 0; }
+.stand-meta { padding: 12px 2px 0; min-width: 0; }
 .stand-meta h3 {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
   font-size: 18px;
 }
-.stand-meta .cred { margin: 4px 0 10px; color: var(--dim); font-size: 11px; line-height: 17px; }
+.stand-meta .cred { margin: 4px 0 10px; color: var(--dim); font-size: 11px; line-height: 17px; overflow-wrap: break-word; }
 .quote {
   min-height: 0;
   font-size: 12px;
   line-height: 19px;
   color: rgba(233, 236, 242, 0.78);
   font-style: italic;
+  overflow-wrap: break-word;
 }
 .quote::before { content: "\201C"; }
 .quote::after { content: "\201D"; }
@@ -303,6 +305,7 @@ h2 {
 
 /* ---------------------------------------------------------------- footer */
 footer {
+  scroll-margin-top: 96px;
   position: relative;
   z-index: 10;
   padding: 90px 0 60px;
@@ -319,6 +322,9 @@ footer a:hover { border-color: var(--ink); }
   section { padding: 84px 0 30px; }
   .menu-btn { right: 16px; top: calc(14px + env(safe-area-inset-top, 0px)); }
   .menu { right: 16px; top: 52px; width: min(268px, calc(100vw - 32px)); }
+  .stand { padding: 18px 16px 16px; }
+  .stand .cred { margin: 0 0 12px; line-height: 16px; }
+  .quote { line-height: 18px; }
   .letter { padding: 16px; }
   .letter-card { padding: 24px 20px; }
 }
@@ -363,6 +369,7 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
 }
 h2, h1 { text-shadow: 0 1px 24px rgba(0, 0, 0, 0.55); }
 footer {
+  scroll-margin-top: 96px;
   background: linear-gradient(180deg, rgba(27, 28, 31, 0.85), rgba(8, 9, 11, 0.95));
   border-top: 1px solid var(--conc-line);
 }
@@ -436,10 +443,10 @@ footer {
 }
 
 /* starmap: the menu speaks the site's own naming, Greek above the real name */
-.menu a { display: block; }
 .menu a em {
   display: block;
   margin-bottom: 4px;
+  line-height: 11px;
   font-style: normal;
   font-size: 9px;
   letter-spacing: 0.16em;
