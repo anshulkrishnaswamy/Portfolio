@@ -1496,7 +1496,7 @@ function animateAimc(canvas, out) {
   }
 
   function stack(cx, w, top, st, phase, small) {
-    const hTop = H * (small ? 0.075 : 0.115), hOx = H * (small ? 0.20 : 0.38), hBot = H * (small ? 0.075 : 0.115), hSub = H * 0.026;
+    const hTop = H * (small ? 0.10 : 0.15), hOx = H * (small ? 0.24 : 0.46), hBot = H * (small ? 0.10 : 0.15), hSub = H * 0.028;
     const x0 = cx - w / 2, x1 = cx + w / 2;
     // substrate
     ctx.fillStyle = 'rgba(120,132,150,0.12)';
@@ -1549,7 +1549,7 @@ function animateAimc(canvas, out) {
     ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
     const mob = W < 700;
     const w = mob ? W * 0.22 : W * 0.125;
-    const top = mob ? H * 0.10 : H * 0.10;
+    const top = mob ? H * 0.09 : H * 0.095;
     const cxA = mob ? W * 0.28 : W * 0.215;
     const cxB = mob ? W * 0.72 : W * 0.375;
     const sA = 0.5 + 0.5 * Math.sin(st * 2.0);
@@ -1557,8 +1557,9 @@ function animateAimc(canvas, out) {
     const A = stack(cxA, w, top, sA, st, mob);
     const B = stack(cxB, w, top, sB, st, mob);
 
-    lab('G+', cxA, A.top - 12, 0.72, 'center', 11);
-    lab('G−', cxB, B.top - 12, 0.72, 'center', 11);
+    const gy = mob ? A.top + H * 0.05 + 3 : A.top - 12;
+    lab('G+', cxA, gy, mob ? 0.60 : 0.72, 'center', 11);
+    lab('G−', cxB, gy, mob ? 0.60 : 0.72, 'center', 11);
     if (!mob) {
       lab('TOP ELECTRODE', A.x0 - 74, A.yTop + 3, 0.42, 'right', 9);
       lab('OXIDE', A.x0 - 74, (A.oxTop + A.oxBot) / 2 + 3, 0.42, 'right', 9);
@@ -1571,7 +1572,7 @@ function animateAimc(canvas, out) {
 
     // subtraction node
     const nx = mob ? W * 0.50 : W * 0.535;
-    const ny = mob ? A.yBot + H * 0.075 : A.yBot + H * 0.055;
+    const ny = mob ? A.yBot + H * 0.075 : A.yBot + H * 0.062;
     ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(A.x1 + 62, A.yBot); ctx.lineTo(nx - 24, ny - 12); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(B.x1 + 62, B.yBot); ctx.lineTo(nx - 24, ny + 12); ctx.stroke();
@@ -1579,11 +1580,11 @@ function animateAimc(canvas, out) {
     ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
     ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.3; ctx.stroke();
     lab('−', nx, ny + 6, 0.85, 'center', 18);
-    lab('G+ − G−', nx, ny + (mob ? 38 : 40), 0.72, 'center', 11);
+    lab('G+ − G−', nx, ny + (mob ? 38 : 42), 0.72, 'center', 11);
 
     // crossbar: one device per crossing, one crossing magnified to show the pair it holds
     const ax0 = mob ? W * 0.17 : W * 0.585, ax1 = mob ? W * 0.90 : W * 0.945;
-    const ay0 = mob ? H * 0.645 : H * 0.175, ay1 = mob ? H * 0.845 : H * 0.78;
+    const ay0 = mob ? H * 0.66 : H * 0.175, ay1 = mob ? H * 0.86 : H * 0.78;
     const cols = 6, rows = 4;
     const cw = (ax1 - ax0) / cols, ch = (ay1 - ay0) / rows;
     const sweep = Math.floor(st * 1.6) % rows;
@@ -1632,8 +1633,7 @@ function animateAimc(canvas, out) {
         ctx.strokeRect(x + dx - bw / 2, y - bh / 2, bw, bh);
       }
       lab('−', x, y + 3, 0.66, 'center', 10);
-      const ty = ay0 - (mob ? 16 : 22);
-      lab(mob ? 'ONE WEIGHT · TWO DEVICES' : 'EVERY STORED WEIGHT IS TWO DEVICES · G+ − G−', (ax0 + lastColX) / 2, ty, 0.50, 'center', 9);
+      if (!mob) lab('EVERY STORED WEIGHT IS TWO DEVICES · G+ − G−', (ax0 + lastColX) / 2, ay0 - 22, 0.50, 'center', 9);
     }
     for (let c = 0; c < cols; c++) {
       const x = ax0 + c * cw + cw / 2;
@@ -1646,9 +1646,16 @@ function animateAimc(canvas, out) {
       ctx.fillStyle = 'rgba(150,172,205,0.22)'; ctx.fill();
       ctx.strokeStyle = hair(0.40); ctx.stroke();
     }
-    const noteY = ay1 + (mob ? 40 : 46);
-    lab('ROOM-TEMPERATURE MVM FRONT END · ONE CONVERTER PER COLUMN', (ax0 + lastColX) / 2, noteY, 0.46, 'center', 8);
-    lab('CRYOGENIC DECISION-TREE CHAIN · NO CONVERTER IN THE PATH', (ax0 + lastColX) / 2, noteY + 15, 0.32, 'center', 8);
+    const noteY = ay1 + (mob ? 32 : 46);
+    const noteX = (ax0 + lastColX) / 2;
+    if (mob) {
+      lab('ONE WEIGHT · TWO DEVICES · G+ − G−', noteX, noteY, 0.50, 'center', 8);
+      lab('ROOM-TEMPERATURE MVM FRONT END · ONE CONVERTER PER COLUMN', noteX, noteY + 12, 0.44, 'center', 8);
+      lab('CRYOGENIC DECISION-TREE CHAIN · NO CONVERTER IN THE PATH', noteX, noteY + 24, 0.30, 'center', 8);
+    } else {
+      lab('ROOM-TEMPERATURE MVM FRONT END · ONE CONVERTER PER COLUMN', noteX, noteY, 0.46, 'center', 8);
+      lab('CRYOGENIC DECISION-TREE CHAIN · NO CONVERTER IN THE PATH', noteX, noteY + 15, 0.32, 'center', 8);
+    }
     lab('ROW DRIVERS', ax0 - 28, firstRowY - 12, 0.45, 'left', 9);
 
     anchors = [
