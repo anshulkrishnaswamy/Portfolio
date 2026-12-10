@@ -397,6 +397,35 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
 .plate canvas { border-bottom: 1px solid var(--conc-line); }
 @media (max-width: 640px) { #aimc-canvas { aspect-ratio: 3 / 5; } }
 .readout { border-top: 0; }
+/* The compute bay readout takes the same slab as the referral cards, held lower because the
+   block carries a heading, a paragraph and the constraint box. The field is a joint-free stretch
+   of the same photograph; the formwork joint is cut from the same wall and set into the bottom
+   padding, so it never runs through a line of text however the block reflows.
+   Source and licence: assets/CREDITS.md */
+#hestia-read {
+  position: relative;
+  overflow: hidden;
+  background-color: #0b0c10;
+  background-image:
+    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
+    url("assets/concrete-panel.jpg");
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+#hestia-read::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 8px;
+  height: 8px;
+  background: url("assets/concrete-joint.jpg") center / 100% 100% no-repeat;
+  opacity: 0.42;
+  pointer-events: none;
+}
+#hestia-read .mine {
+  background: rgba(6, 8, 12, 0.62);
+  border-color: rgba(233, 236, 242, 0.20);
+}
 .eyebrow {
   display: inline-block;
   padding: 4px 9px 3px;
