@@ -100,31 +100,32 @@ const hair = (a) => `rgba(233,236,242,${a})`;
 /* ------------------------------------------------------------------ plates */
 function plate(canvas, drawFn, regions, onPick) {
   const ctx = canvas.getContext('2d');
-  const ratio = 0.56;
-  let W = 0, H = 0, dpr = 1;
+  // One fixed drawing space, scaled by CSS. No measuring, no dpr maths, nothing
+  // that can come back zero before layout.
+  const DW = 1200;
+  const DH = 672;
 
-  function size() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = canvas.clientWidth || canvas.parentElement.clientWidth || 0;
-    if (!W) return;
-    H = Math.round(W * ratio);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function paint() {
+    canvas.width = DW;
+    canvas.height = DH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, DW, DH);
     try {
-      drawFn(ctx, W, H);
+      drawFn(ctx, DW, DH);
     } catch (err) {
-      console.error('plate draw failed', err);
+      ctx.fillStyle = '#ff6b6b';
+      ctx.font = '14px monospace';
+      ctx.fillText('draw error: ' + err.message, 20, 30);
     }
   }
 
   canvas.addEventListener('click', (e) => {
     const r = canvas.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    const k = DW / r.width;
+    const x = (e.clientX - r.left) * k;
+    const y = (e.clientY - r.top) * k;
     let best = null, bestD = Infinity;
-    for (const g of regions(W, H)) {
+    for (const g of regions(DW, DH)) {
       const cx = g.x + g.w / 2, cy = g.y + g.h / 2;
       const inside = x >= g.x - 8 && x <= g.x + g.w + 8 && y >= g.y - 8 && y <= g.y + g.h + 8;
       const d = Math.hypot(x - cx, y - cy);
@@ -133,10 +134,8 @@ function plate(canvas, drawFn, regions, onPick) {
     if (best) onPick(best.id);
   });
 
-  window.addEventListener('resize', size);
-  window.addEventListener('load', size);
-  const kick = () => { size(); if (!W) setTimeout(kick, 120); };
-  kick();
+  paint();
+  document.fonts?.ready.then(paint);
 }
 
 /* ------------------------------------------------------------------ AIMC */
@@ -531,15 +530,14 @@ const LETTERS = {
 /* a faceless figure: hood, shoulders, a light cone, scanlines. No invented face. */
 function drawStand(canvas, i, phase) {
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = canvas.clientWidth || 320;
-  const H = Math.round(W * 1.15);
-  if (canvas.width !== Math.round(W * dpr)) {
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    canvas.style.height = H + 'px';
+  // Fixed drawing space, scaled by CSS (same reason as plate(): no pre-layout measuring).
+  const W = 360;
+  const H = 414;
+  if (canvas.width !== 720) {
+    canvas.width = 720;
+    canvas.height = 828;
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
   const cx = W / 2;
