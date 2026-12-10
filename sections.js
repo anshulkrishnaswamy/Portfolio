@@ -1773,8 +1773,237 @@ if (aimcCanvasEl && aimcReadEl) {
     fig.appendChild(cap);
   }
 
+
+  /* Reconstructed surface, sampled at 0.5 m from survey_mesh.obj (70 x 100 cells). */
+const MESH = [
+'QPPPOPPPOPQPPPONOOPPPPPQPPQPPOOOPOOOOOOOOPPPOPPPOPPOPQOOPOOPOOPPPPOOPQ',
+'PMLLJJLLIJLIJJJHJIIJGGIKKKLIJJJJKJJJJJJJJKJJJJJJHIJHIJJJJJILJILLLLJJLP',
+'PEprqqrpqrppooopqrppqqqpqpqqrrsprquxwqutssqppoopnpproopopprruusstqpuEP',
+'PHb5445657866865794667544766677868flmf98a6b7a455777544844448b8ryzxxAGP',
+'QHa1111111111111111111000000000001bffc400000111111111111111113jppuwxFO',
+'QIa11111111111111111100100000000028ffb40000111111111111111111111116nEO',
+'QJb11111111111111111111110000000039ffb40001111111111111111111111119mEP',
+'QJe1111111111111111111111000000001aggc40011111111111111111111111114nEP',
+'QJe1111111111111111111111000000002bggb41111111111122222222211111116pDP',
+'QIb1111111111111111111111100000002bfgc40111111112222222222222111117lDQ',
+'QGe1111111111111111111111110000001bggb41111111122233333333222221116oFP',
+'QGb1111111111111111111111110000001bggb41111111223333333333332222114jEQ',
+'QJe11111111111111111111111110000018ggc41111112233344444444333322213lCP',
+'QEc2111111111111111111111111000002cggd41111122234768887544443332223pEO',
+'QHc11111111111111111111111111100029ggd41111223348gjlklie64444333226nDO',
+'QH92111111111111111111111111111002aggd4111222334bszzzzzp84444433325pEO',
+'QGa1111111111111111111111111111112bggd4111223344euzzzAzr84444433326jGP',
+'QIb2111111111111111111111111111112bggc3111223344dtzAAAzr85444443335mEP',
+'QCb2111111111111111111111111111112bggc4111223445ftzAAAzp85544443337nCP',
+'PHc2211111111111111111111111111111aggc4112233446dtzzzzzt85544444336pCP',
+'QEd2221111111111111111111111111112aggd4112223444fswwxxxn8555444433bpEP',
+'QEd2222111111111111111111111111112aggd411122344469lglllb55544444336oCO',
+'PEb2222111111111111111111111111111agfb41122334444578987655544443336oFO',
+'QGd2212111111111111111111111111111bee531122233444455555555444444338oFP',
+'QJd2222111111111111111111111111111567211122233444445555554444443326oHQ',
+'QJg2222211111111111111111111111111112211122233444444444444444433336nIQ',
+'QJe2221221111111111111111111111111212211112223344444444444444433328pGQ',
+'QDd22221221111111111111111111111147a9721112223334444444444444333226lEO',
+'QEebaabbbaa968aaba6789aaa411114688gkjf6aa98b98cbbcd9bb8cb8aa8999ab8nEN',
+'QCrsrrssrsrppprrsrrqrrqpql71115jqqqsssrpqpqssqrrrstsstrtssssrrrrrsqwGP',
+'QLAzzAzzzzzzzzzzzzzzzzzzzq81116rzzzzzzzzyzzzAAABBBCCBCCBBBBBBAAAAzAENR',
+'QMBzzAzAzzzzzzzzzzzzzzzzzs71117tzzzzzzzzzzzzAAAAAAABBBABBABBBBAAAABEJO',
+'QBxxxxvxxuxwwwwxyxxxxxxxxq71116rxxxxvxxxwxxxxyxxxxxzyyxxyyyzyzyyyxxzFN',
+'Qzkkljlijihiijijijjklljlkf61114gijkjkjjjjkijjlljlmlmnllmmmkllkllllloEP',
+'QHb6664364413434644666556421111246767688656676978878987898778878768kEQ',
+'QGb666111111111111111111111111111111112111122223223232232222232222bpFQ',
+'QEb3532121111111111111111111111211111112222222222222222222222222226oIQ',
+'PC93431111112121111112211221211211211222222222222222222222222222228lGQ',
+'PC93432212112222212233232222222222222222222222222222222222222222229pGP',
+'QF8443222222222222246643222222222222222222456542322332222222222222alFO',
+'QCb4432bb86554222236a97422222222222222223347aa64333333333333333222bpIM',
+'RIb4443kqnnmna533346ba8433333222222223333358bb84434444334333333333dpEN',
+'RBf4443lxyyyxq844446bb8444433333222333344458bb944444444444444444448oJQ',
+'SGc4444izzzzyt644448bb964444433333333444445acc945544545555444444448mIT',
+'TBc5555kAAAAzv75666adda65554444333344445557bddb6666666666666666566cqHO',
+'UEe6666hBBCBAu66666beeb66666544444444456667cffc7787777777677776776dpFK',
+'VLg8888mCCBBAv88888dggd88776655444444566779dggd9888898888888888888frFJ',
+'XPh9999lzzxxyuc99a9dihf9988876654444566788bgiigbbbbbbbabbabaaaaaabgvGO',
+'YQhbbbbfmmomrgbbbbcgiifbba988765444566789abgjjidccccccccbcbcbbbbbbitJQ',
+'ZJgcdecdfgfefddddddglkhcbbba886654556788abdiklieddddddddddddddddddiuJT',
+'XMiddgddddddddddddeillhddcba98765556678abbdilligefffffeeeeeeeeeeefkxLV',
+'XBgdddddddddddeeeefilliddcbb98765556688abdejmmlgfffffffffffffeeeeejtNX',
+'VEhdddddddddddddeeejlljddcbb99766556689abcfjmmkgffffffffffffeeeeeeiuMZ',
+'Uxiddfdddddddddddddikkidcbbb98765556678abceillkgeeeeeeeeeeeeeeeeddjwO-',
+'TCgcdeccccccdcdddddddddcbbaa887655566789bbdillieddededddddddddddddiuO_',
+'QDdbbdbbbbbbbbbbbbccbbbbbb988766545666889bcgkkidddddddddddccccccccfuO-',
+'Pzf9ada9a9aaaaaaabaabbaa988876654445667889bfiiebbbbbbbbbbbbbbabbbbfuOY',
+'QId78a8888888888898888888877665444445667888bddaaaaaaaaa99a99999998bsLV',
+'Tzf679666666677777777776776655444444456667888888888888888888888877ctJV',
+'UDe8686687788888886767767867766667676767666777777787898888a8777888bsKT',
+'TGffeegdfedgdgfggfghffdfghhggggfeggfffeffb6667bcdgfegegedggefbfegffqGT',
+'SFssrssssuttsstttuuuuuuttutuuussststttuuun9669gnuuuuuuuuuuuuuuuuutsuFS',
+'RJBAAABBAAABBBBBBBCBCCBCCCCCCCCCCCCCCCCCCub57eitCCCDCDCCCCCCCCCBBCCDHR',
+'RLBAAABBBAABBBBBBBBBBCBBCCCCCABCCCCCCCCCCvc46dkuCDDCCCCCCCCCCCCCCCCEKS',
+'RHxyxxxxvxxxyzyyyzyyzyxxyxzzyxxzwyzyyxzyysc447gsyAAzzzzzzzzzzzzzzzzAJQ',
+'RIjilmiijikijmjlkljjljjkkklllljlmlmllmmklg9455bimnnnlnmmnlnnmllnlllrDO',
+'RIc49g434344454445435445446556456666566565445556677668666666666667drGP',
+'RLc38f333333333333333333344444444444444444555555555555555544444448bmDR',
+'RDc46e333333333333333333344444444444444445555555666655555555444446bnHS',
+'QGd45e333333333333333333444444444444444455555666666666665555544447bnER',
+'RGd44c333333333333334334444444444444444555556666666666666655555446dnGS',
+'RHg48b3333333333333433444444444444444445555666666666666666665554469qHQ',
+'SGg4aj333333333333444444444444444444456556666666777866666666655556bqGS',
+'RFg4ai333333433444444444444446566566668888888989999b87776666665556bnER',
+'Pzf47m44444444446877687687888baab9baddbedefgegfeffgfda877666666556dqIS',
+'KEe49h44444444446cdddddddddeeeeeeeefffggggghhhhhiiiiie877776666656apDR',
+'RJf49e44444444445bdddddddddddddeeeeffggggggghhiiiiiiig888777666666dpFT',
+'SJd4bn444444444449cbbbbbbbccccccddddddedeeffggfggggghd888877766666bpFR',
+'SGd4bo44444444444455455555565665666666677888889aaaabba888887766667doCR',
+'SJd4bm444444444444444444444444444445556666778888888888888888776668dnEU',
+'SHd4bm444444444444444444444444444445566666778888889998888888776668bpET',
+'TEe4bp444444444444444444444444444445566666788888899999988888777668cqIU',
+'TFg4bn444446686764566766664656764445566667788888999999998888877666bpGO',
+'TIg4bn4448ddddccbbbcddcbbdcbceda5455566667788888999999998888877666dqGQ',
+'TDg4cn445biiiiiiiiiiihiiiiiiiihe6455566667788888899999998888877667epHO',
+'TJf4cs446biiiihihiiiiihhiihhiihf6455566667788888899999998888877668bpGQ',
+'TKd4dn444adefedffffedddefdceddfb6445566666778888899999988888877667coGR',
+'THg4dl444455654555545555545555554445566666778888888888888888777666cnHU',
+'UJd5do444444444444444444444444444445556666677888888888888888776666bnJT',
+'UGd5dpd55545444444444444444444444445556666677788888888888887776666aqJT',
+'TGf5dyd55555444444444444444444444445555666667778888888888877766666dnGT',
+'TEe5dud55545444444444444444444444444455666666777888888888777666666cmIU',
+'UJg5dvd55555444444444444444444444444455566666677777878777776666666boFQ',
+'TKh5dqd55555444444444444444444444444555566666667777777777766666666apFS',
+'UNb5dud55555554444444444444444444444445556666666677777666666666666dnIT',
+'TMf6ene55555544444444444444444444446555655666666666676766666666666anJT',
+'TKg78x88877787ab986864b8668767777888777a988ab78a88988aa98878888988aoIT',
+'TKnnnAnlnlmlnnnnnnjjklnkllnlllnlnlmkllmopnmnrnonopnplqnlnnlmmmnnlllsGT',
+'TIzzFBzzBCzzEDEEBCCACCBBCDCDDDDCDDEEEEEEGEDFGEGEGHGIFFGGGHFGGHFEFEFGPT',
+'TPOQQSQQQPQPORRRQQQQRSPPRSOSRSRRSSTSTTTTTSRSQRRRSSTRSSQRTUVTVUUUUTUUTU'
+].join('\n');
+
+  function plotMesh(fig, spec) {
+    const rows = spec.grid.split('\n');
+    const nx = rows[0].length, ny = rows.length;
+    const IDX = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+    const zmin = spec.z[0], zmax = spec.z[1], step = 0.5;
+    const Z = (i, j) => {
+      const ch = rows[j][i];
+      if (ch === ' ') return null;
+      return zmin + IDX.indexOf(ch) / 63 * (zmax - zmin);
+    };
+    const cv = document.createElement('canvas');
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', spec.aria);
+    fig.appendChild(cv);
+    const cap = document.createElement('figcaption');
+    cap.textContent = spec.caption;
+    const sub = document.createElement('span');
+    sub.textContent = spec.sub;
+    cap.appendChild(sub);
+    fig.appendChild(cap);
+
+    const th = 0.62, phi = 0.86;
+    const cth = Math.cos(th), sth = Math.sin(th), sph = Math.sin(phi), cph = Math.cos(phi);
+    const cxw = 17.5, cyw = 25, czw = 14;
+    const raw = (x, y, z) => {
+      const dx = x - cxw, dy = y - cyw, dz = z - czw;
+      return [dx * cth - dy * sth, (dx * sth + dy * cth) * sph - dz * cph, dx * sth + dy * cth];
+    };
+
+    function draw() {
+      const w = cv.clientWidth || 340;
+      const h = Math.round(Math.min(w * 0.62, 400));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.style.height = h + 'px';
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      const g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const padL = 12, padR = 12, padT = 12, padB = 24;
+      g.fillStyle = 'rgba(6,8,13,0.72)';
+      g.fillRect(padL - 6, padT - 6, w - padL - padR + 12, h - padT - padB + 12);
+
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+      [[0, 0], [35, 0], [0, 50], [35, 50]].forEach((c) => [0, zmax].forEach((z) => {
+        const p = raw(c[0], c[1], z);
+        mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]);
+        mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]);
+      }));
+      const availW = w - padL - padR, availH = h - padT - padB;
+      const s = Math.min(availW / (mxx - mnx), availH / (mxy - mny));
+      const ox = padL + (availW - (mxx - mnx) * s) / 2 - mnx * s;
+      const oy = padT + (availH - (mxy - mny) * s) / 2 - mny * s;
+      const P = (x, y, z) => { const p = raw(x, y, z); return [p[0] * s + ox, p[1] * s + oy, p[2]]; };
+
+      const foot = [P(0, 0, 0), P(35, 0, 0), P(35, 50, 0), P(0, 50, 0)];
+      g.beginPath();
+      g.moveTo(foot[0][0], foot[0][1]);
+      for (let k = 1; k < 4; k++) g.lineTo(foot[k][0], foot[k][1]);
+      g.closePath();
+      g.strokeStyle = 'rgba(233,236,242,0.10)';
+      g.lineWidth = 0.7;
+      g.stroke();
+
+      const quads = [];
+      for (let j = 0; j + 2 < ny; j += 2) {
+        for (let i = 0; i + 2 < nx; i += 2) {
+          const zs = [Z(i, j), Z(i + 2, j), Z(i + 2, j + 2), Z(i, j + 2)];
+          if (zs.some((v) => v == null)) continue;
+          quads.push({ i, j, zs, zc: (zs[0] + zs[1] + zs[2] + zs[3]) / 4 });
+        }
+      }
+      quads.sort((a, b) => raw(a.i * step, a.j * step, a.zc)[2] - raw(b.i * step, b.j * step, b.zc)[2]);
+      const mix = (a) => 'rgb(' + Math.round(8 + 225 * a) + ',' + Math.round(10 + 226 * a) + ',' + Math.round(16 + 226 * a) + ')';
+      quads.forEach((q) => {
+        const t = (q.zc - zmin) / (zmax - zmin);
+        const dz = Math.max(Math.abs(q.zs[0] - q.zs[1]), Math.abs(q.zs[1] - q.zs[2]), Math.abs(q.zs[2] - q.zs[3]), Math.abs(q.zs[3] - q.zs[0]));
+        const slope = Math.min(dz / 1.6, 1);
+        const pts = [
+          P(q.i * step, q.j * step, q.zs[0]),
+          P((q.i + 2) * step, q.j * step, q.zs[1]),
+          P((q.i + 2) * step, (q.j + 2) * step, q.zs[2]),
+          P(q.i * step, (q.j + 2) * step, q.zs[3])
+        ];
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < 4; k++) g.lineTo(pts[k][0], pts[k][1]);
+        g.closePath();
+        g.fillStyle = mix(0.035 + 0.30 * t + 0.07 * slope);
+        g.fill();
+        g.strokeStyle = 'rgba(233,236,242,0.07)';
+        g.lineWidth = 0.5;
+        g.stroke();
+      });
+
+      g.font = '8px "GT America", system-ui, sans-serif';
+      g.fillStyle = 'rgba(233,236,242,0.5)';
+      const xr = P(35, 0, zmin), yr = P(0, 50, zmin);
+      g.textAlign = 'left';
+      g.fillText('35 m', Math.min(xr[0] + 4, w - padR - 22), xr[1] + 3);
+      g.textAlign = 'right';
+      g.fillText('50 m', Math.max(yr[0] - 4, padL + 4), yr[1] + 3);
+
+      const pk = P(34.5, 27.0, zmax);
+      g.beginPath();
+      g.arc(pk[0], pk[1], 1.6, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(178,206,242,0.9)';
+      g.fill();
+      g.strokeStyle = 'rgba(178,206,242,0.35)';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(pk[0] + 3, pk[1] - 2);
+      g.lineTo(Math.min(pk[0] + 26, w - padR - 30), pk[1] - 12);
+      g.stroke();
+      g.textAlign = 'left';
+      g.fillStyle = 'rgba(233,236,242,0.55)';
+      g.fillText('36.8 m', Math.min(pk[0] + 29, w - padR - 29), pk[1] - 14);
+    }
+
+    draw();
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 120); });
+  }
+
   function plot(fig, spec) {
     if (spec.type === 'dots') return plotDots(fig, spec);
+    if (spec.type === 'mesh') return plotMesh(fig, spec);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sx = scale(spec.x, x0, x1, false), sy = scale(spec.y, y0, y1, true);
@@ -1848,6 +2077,14 @@ if (aimcCanvasEl && aimcReadEl) {
       caption: 'Multi-pass fusion · wall faces, three seeds',
       sub: 'Filled: true poses. Hollow: IMU and GNSS poses at 1.2 to 1.3 m. Edge cells are the near-vertical surfaces the oblique passes exist for.'
     },
+    mesh: {
+      type: 'mesh',
+      aria: 'Reconstructed surface from the five survey passes, drawn as a shaded column mesh over a 35 by 50 metre site',
+      grid: MESH,
+      z: [0.19, 36.84],
+      caption: 'Reconstructed surface · 42,068 faces',
+      sub: 'Column mesh from the five passes, shown as reconstructed. Vertical faces exist only where the oblique passes saw the wall. The surface runs to 36.8 m at the domain edge, x 34.25 to 35.00 and y about 26.5, and falls away inward.'
+    },
     wire: {
       aria: 'Relative MVM error from wire IR drop against device on-resistance, for copper at 300 K, 77 K and 4 K and for an assumed on-chip thin film',
       x: { min: 10, max: 1e5, log: true, label: 'device on-resistance (ohm)' },
@@ -1888,6 +2125,13 @@ if (aimcCanvasEl && aimcReadEl) {
   figs.forEach((fig) => {
     const spec = specs[fig.dataset.plot];
     if (!spec) return;
-    try { plot(fig, spec); } catch (e) { fig.textContent = ''; }
+    try { plot(fig, spec); } catch (e) {
+      console.error('[plot] ' + fig.dataset.plot + ' failed', e);
+      fig.textContent = '';
+      const mark = document.createElement('span');
+      mark.className = 'plot-error';
+      mark.textContent = 'plot ' + fig.dataset.plot + ' failed: ' + (e && e.message ? e.message : e);
+      fig.appendChild(mark);
+    }
   });
 })();

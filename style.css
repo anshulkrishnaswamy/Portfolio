@@ -328,6 +328,10 @@ footer a:hover { border-color: var(--ink); }
 #slam-results { grid-template-columns: repeat(2, 1fr); gap: 34px; }
 .res { margin: 0; }
 .res svg { display: block; width: 100%; height: auto; overflow: visible; }
+.plot-error { display: block; padding: 14px 0; font-family: "GT America", system-ui, sans-serif; font-size: 11px; line-height: 1.5; color: #ff8f8f; letter-spacing: 0.02em; }
+.res canvas { width: 100%; display: block; }
+#slam-results .res[data-plot="mesh"] { grid-column: 1 / -1; }
+#slam-results .res[data-plot="mesh"] canvas { max-width: 720px; margin: 0 auto; }
 .res figcaption { margin-top: 12px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(233, 236, 242, 0.44); }
 .res figcaption span { display: block; margin-top: 5px; letter-spacing: 0.04em; text-transform: none; color: rgba(233, 236, 242, 0.26); font-size: 10.5px; }
 @media (max-width: 760px) { .results, #slam-results { grid-template-columns: 1fr; gap: 30px; } }
