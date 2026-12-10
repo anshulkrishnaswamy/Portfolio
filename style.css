@@ -401,3 +401,26 @@ footer {
   text-transform: uppercase;
   color: rgba(154, 163, 178, 0.8);
 }
+
+/* the second register: Greek planet name beside the real title */
+h2 .greek {
+  font-size: 0.34em;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(154, 163, 178, 0.85);
+  vertical-align: 0.9em;
+  margin-left: 0.7em;
+  white-space: nowrap;
+}
+.repo {
+  display: inline-block;
+  margin: 2px 0 18px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b7bec9;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(214, 210, 200, 0.28);
+  padding-bottom: 2px;
+}
+.repo:hover { color: var(--ink); border-bottom-color: rgba(233, 236, 242, 0.6); }

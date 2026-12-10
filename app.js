@@ -197,113 +197,137 @@ function drawAimc(ctx, W, H) {
   ctx.fillStyle = '#05070c';
   ctx.fillRect(0, 0, W, H);
 
-  const left = W * 0.20, right = W * 0.78, top = H * 0.16, bot = H * 0.74;
-  const cols = 12, rows = 8;
+  const left = W * 0.22, right = W * 0.76, top = H * 0.17, bot = H * 0.74;
+  const cols = 32, rows = 16;
   const cw = (right - left) / cols, ch = (bot - top) / rows;
 
-  // row drivers: analog activations in
+  // row lines, driven from the left
   for (let r = 0; r < rows; r++) {
     const y = top + r * ch + ch / 2;
-    ctx.strokeStyle = hair(0.22);
+    ctx.strokeStyle = hair(0.16);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(left - W * 0.10, y);
-    ctx.lineTo(left, y);
+    ctx.moveTo(left - W * 0.115, y);
+    ctx.lineTo(right, y);
     ctx.stroke();
-    ctx.fillStyle = '#0b0f16';
-    ctx.strokeStyle = hair(0.3);
+    // buffer: a driver triangle on the row
+    const bx = left - W * 0.115;
+    ctx.fillStyle = 'rgba(233,236,242,0.10)';
+    ctx.strokeStyle = hair(0.34);
     ctx.beginPath();
-    ctx.rect(left - W * 0.115, y - ch * 0.3, W * 0.026, ch * 0.6);
+    ctx.moveTo(bx, y - ch * 0.20);
+    ctx.lineTo(bx, y + ch * 0.20);
+    ctx.lineTo(bx + W * 0.022, y);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
+
+  // column lines, sensed at the bottom
+  for (let c = 0; c < cols; c++) {
+    const x = left + c * cw + cw / 2;
+    ctx.strokeStyle = hair(0.14);
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bot + H * 0.055);
+    ctx.stroke();
+    // sense amplifier: a small triangle under each column
+    const ty = bot + H * 0.055;
+    ctx.fillStyle = 'rgba(233,236,242,0.08)';
+    ctx.strokeStyle = hair(0.30);
+    ctx.beginPath();
+    ctx.moveTo(x - cw * 0.26, ty);
+    ctx.lineTo(x + cw * 0.26, ty);
+    ctx.lineTo(x, ty + H * 0.038);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // the sense bus the columns dump into
+  ctx.strokeStyle = hair(0.30);
+  ctx.beginPath();
+  ctx.moveTo(left, bot + H * 0.105);
+  ctx.lineTo(right, bot + H * 0.105);
+  ctx.stroke();
+
+  // the devices: one per crossing, conductance shown as fill, not as a glow
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = left + c * cw + cw / 2;
+      const y = top + r * ch + ch / 2;
+      const g = (Math.sin(r * 1.9 + c * 1.1) + Math.cos(c * 0.7 - r * 0.5) + 2) / 4;
+      const w = Math.max(2.4, cw * 0.34), hh = Math.max(3.2, ch * 0.44);
+      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.55})`;
+      ctx.fillRect(x - w / 2, y - hh / 2, w, hh);
+      ctx.strokeStyle = 'rgba(5,7,12,0.9)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - w / 2 + 0.5, y - hh / 2 + 0.5, w - 1, hh - 1);
+    }
+  }
+
+  // array boundary
+  ctx.strokeStyle = hair(0.22);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left, top, right - left, bot - top);
+
+  ctx.fillStyle = hair(0.42);
+  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('32 × 16 DEVICES', right, top - 12);
+
+  // the labelled port names, drawn on the wires
   ctx.save();
   ctx.translate(W * 0.055, top + (bot - top) / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = hair(0.5);
-  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.fillStyle = hair(0.44);
   ctx.textAlign = 'center';
-  ctx.fillText('ROW DRIVERS  ·  ANALOG ACTIVATION IN', 0, 0);
+  ctx.fillText('ANALOG ACTIVATION IN', 0, 0);
   ctx.restore();
-
-  // column currents: analog out
-  for (let cI = 0; cI < cols; cI++) {
-    const x = left + cI * cw + cw / 2;
-    ctx.strokeStyle = hair(0.2);
-    ctx.beginPath();
-    ctx.moveTo(x, bot);
-    ctx.lineTo(x, bot + H * 0.08);
-    ctx.stroke();
-    ctx.fillStyle = '#0b0f16';
-    ctx.strokeStyle = hair(0.3);
-    ctx.beginPath();
-    ctx.rect(x - cw * 0.3, bot + H * 0.08, cw * 0.6, H * 0.055);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.fillStyle = hair(0.5);
-  ctx.font = '500 9px "GT America", system-ui, sans-serif';
+  ctx.fillStyle = hair(0.44);
   ctx.textAlign = 'center';
-  ctx.fillText('COLUMN CURRENTS  ·  ANALOG OUT', (left + right) / 2, bot + H * 0.175);
+  ctx.fillText('COLUMN CURRENTS · ANALOG OUT', (left + right) / 2, bot + H * 0.145);
 
-  // the array: conductance dots, denser = higher weight
-  for (let r = 0; r < rows; r++) {
-    for (let cI = 0; cI < cols; cI++) {
-      const x = left + cI * cw + cw / 2;
-      const y = top + r * ch + ch / 2;
-      const g = (Math.sin(r * 1.7 + cI * 0.9) + Math.cos(cI * 0.6 - r * 0.4) + 2) / 4;
-      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.62})`;
-      ctx.beginPath();
-      ctx.arc(x, y, 1.1 + g * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.strokeStyle = hair(0.1);
-  ctx.strokeRect(left, top, right - left, bot - top);
-
-  // a single cell, magnified, to the right
-  const mx = W * 0.82, my = H * 0.30, mw = W * 0.13, mh = H * 0.34;
-  ctx.strokeStyle = hair(0.24);
+  // one cell in section: the stack, with the interface drawn
+  const mx = W * 0.815, my = H * 0.26, mw = W * 0.115, mh = H * 0.30;
+  ctx.strokeStyle = hair(0.26);
   ctx.beginPath();
-  ctx.moveTo(right, top + ch);
-  ctx.lineTo(mx, my);
+  ctx.moveTo(right, top + ch * 1.5);
+  ctx.lineTo(mx, my + mh * 0.45);
   ctx.stroke();
   const layers = ['TiN', 'HfO2', 'TiN', 'Pt'];
   for (let i = 0; i < layers.length; i++) {
     const y = my + (mh / layers.length) * i;
-    ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.16)' : 'rgba(233,236,242,0.06)';
-    ctx.fillRect(mx, y, mw, mh / layers.length - 2);
-    ctx.strokeStyle = hair(0.2);
-    ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 2);
-    ctx.fillStyle = hair(0.44);
+    ctx.fillStyle = i === 1 ? 'rgba(233,236,242,0.14)' : 'rgba(233,236,242,0.05)';
+    ctx.fillRect(mx, y, mw, mh / layers.length - 3);
+    ctx.strokeStyle = hair(0.22);
+    ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 3);
+    ctx.fillStyle = hair(0.42);
     ctx.font = '500 8px "GT America", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(layers[i], mx + mw + 6, y + mh / layers.length * 0.62);
+    ctx.fillText(layers[i], mx + mw + 6, y + mh / layers.length * 0.66);
   }
-  // I-V of the device
-  const gx = mx, gy = H * 0.72, gw = mw, gh = H * 0.16;
-  ctx.strokeStyle = hair(0.18);
-  ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh); ctx.stroke();
-  ctx.strokeStyle = hair(0.5);
+  ctx.fillStyle = hair(0.34);
+  ctx.textAlign = 'left';
+  ctx.fillText('ONE CELL', mx, my - 10);
+
+  // its I-V, drawn as a measured curve
+  const gx = mx, gy = H * 0.70, gw = mw, gh = H * 0.16;
+  ctx.strokeStyle = hair(0.20);
   ctx.beginPath();
-  for (let i = 0; i <= 40; i++) {
-    const u = i / 40;
+  ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh);
+  ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh);
+  ctx.stroke();
+  ctx.strokeStyle = hair(0.55);
+  ctx.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const u = i / 48;
     const x = gx + u * gw;
-    const y = gy + gh - (Math.tanh((u - 0.5) * 3.4) * 0.5 + 0.5) * gh;
+    const y = gy + gh - (Math.tanh((u - 0.5) * 3.6) * 0.5 + 0.5) * gh;
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.stroke();
-  ctx.fillStyle = hair(0.34);
-  ctx.font = '500 8px "GT America", system-ui, sans-serif';
-  ctx.fillText('I-V, one device', gx, gy - 6);
-
-  // annotations
-  ctx.fillStyle = hair(0.34);
-  ctx.font = '500 9px "GT America", system-ui, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText('32 × 16 CROSSBAR', right, top - 10);
-  ctx.textAlign = 'left';
-  ctx.fillText('ONE CELL', mx, my - 10);
+  ctx.fillStyle = hair(0.32);
+  ctx.fillText('I–V, one device', gx, gy - 6);
 }
 
 /* ------------------------------------------------------------------ HV pack */
@@ -500,7 +524,9 @@ function drawHV(ctx, W, H) {
 function drawAimcM(ctx, W, H) {
   ctx.fillStyle = '#05070c';
   ctx.fillRect(0, 0, W, H);
-  const mono = (px, a) => { ctx.fillStyle = hair(a); ctx.font = `500 ${px}px "GT America", system-ui, sans-serif`; };
+  const mono = (px, a, align = 'left') => {
+    ctx.fillStyle = hair(a); ctx.font = `500 ${px}px "GT America", system-ui, sans-serif`; ctx.textAlign = align;
+  };
 
   const left = 74, right = W - 26, top = 62, bot = 330;
   const cols = 12, rows = 8;
@@ -508,42 +534,49 @@ function drawAimcM(ctx, W, H) {
 
   for (let r = 0; r < rows; r++) {
     const y = top + r * ch + ch / 2;
-    ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left - 20, y); ctx.lineTo(left, y); ctx.stroke();
-    ctx.fillStyle = '#0b0f16'; ctx.strokeStyle = hair(0.3);
-    ctx.beginPath(); ctx.rect(left - 40, y - ch * 0.3, 20, ch * 0.6); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left - 26, y); ctx.lineTo(right, y); ctx.stroke();
+    const bx = left - 26;
+    ctx.fillStyle = 'rgba(233,236,242,0.10)'; ctx.strokeStyle = hair(0.34);
+    ctx.beginPath();
+    ctx.moveTo(bx, y - ch * 0.18); ctx.lineTo(bx, y + ch * 0.18); ctx.lineTo(bx + 10, y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  for (let c = 0; c < cols; c++) {
+    const x = left + c * cw + cw / 2;
+    ctx.strokeStyle = hair(0.14);
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bot + 20); ctx.stroke();
+    const ty = bot + 20;
+    ctx.fillStyle = 'rgba(233,236,242,0.08)'; ctx.strokeStyle = hair(0.30);
+    ctx.beginPath();
+    ctx.moveTo(x - cw * 0.26, ty); ctx.lineTo(x + cw * 0.26, ty); ctx.lineTo(x, ty + 14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = hair(0.30);
+  ctx.beginPath(); ctx.moveTo(left, bot + 40); ctx.lineTo(right, bot + 40); ctx.stroke();
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = left + c * cw + cw / 2;
+      const y = top + r * ch + ch / 2;
+      const g = (Math.sin(r * 1.9 + c * 1.1) + Math.cos(c * 0.7 - r * 0.5) + 2) / 4;
+      const w = cw * 0.34, hh = ch * 0.44;
+      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.55})`;
+      ctx.fillRect(x - w / 2, y - hh / 2, w, hh);
+      ctx.strokeStyle = 'rgba(5,7,12,0.9)';
+      ctx.strokeRect(x - w / 2 + 0.5, y - hh / 2 + 0.5, w - 1, hh - 1);
+    }
+  }
+  ctx.strokeStyle = hair(0.22); ctx.strokeRect(left, top, right - left, bot - top);
+
   ctx.save();
   ctx.translate(13, top + (bot - top) / 2);
   ctx.rotate(-Math.PI / 2);
-  mono(11, 0.5); ctx.textAlign = 'center';
-  ctx.fillText('ROW DRIVERS · ANALOG IN', 0, 0);
+  mono(11, 0.46, 'center'); ctx.fillText('ANALOG ACTIVATION IN', 0, 0);
   ctx.restore();
+  mono(11, 0.46, 'center'); ctx.fillText('COLUMN CURRENTS · ANALOG OUT', (left + right) / 2, bot + 60);
+  mono(10, 0.34, 'left'); ctx.fillText('12 × 8 OF A 32 × 16 ARRAY', left, top - 12);
 
-  for (let cI = 0; cI < cols; cI++) {
-    const x = left + cI * cw + cw / 2;
-    ctx.strokeStyle = hair(0.2);
-    ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, bot + 16); ctx.stroke();
-    ctx.fillStyle = '#0b0f16'; ctx.strokeStyle = hair(0.3);
-    ctx.beginPath(); ctx.rect(x - cw * 0.32, bot + 16, cw * 0.64, 16); ctx.fill(); ctx.stroke();
-  }
-  mono(11, 0.5); ctx.textAlign = 'center';
-  ctx.fillText('COLUMN CURRENTS · ANALOG OUT', (left + right) / 2, bot + 50);
-
-  for (let r = 0; r < rows; r++) {
-    for (let cI = 0; cI < cols; cI++) {
-      const x = left + cI * cw + cw / 2;
-      const y = top + r * ch + ch / 2;
-      const g = (Math.sin(r * 1.7 + cI * 0.9) + Math.cos(cI * 0.6 - r * 0.4) + 2) / 4;
-      ctx.fillStyle = `rgba(233,236,242,${0.10 + g * 0.62})`;
-      ctx.beginPath(); ctx.arc(x, y, 1.4 + g * 2.6, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  ctx.strokeStyle = hair(0.1); ctx.strokeRect(left, top, right - left, bot - top);
-  mono(10, 0.34); ctx.textAlign = 'left';
-  ctx.fillText('32 × 16 CROSSBAR', left, top - 12);
-
-  // one cell, magnified
   const mx = 34, my = 412, mw = 132, mh = 112;
   ctx.strokeStyle = hair(0.24);
   ctx.beginPath(); ctx.moveTo(right - cw, bot); ctx.lineTo(mx + mw, my + 14); ctx.stroke();
@@ -554,27 +587,23 @@ function drawAimcM(ctx, W, H) {
     ctx.fillRect(mx, y, mw, mh / layers.length - 3);
     ctx.strokeStyle = hair(0.2);
     ctx.strokeRect(mx + 0.5, y + 0.5, mw - 1, mh / layers.length - 3);
-    mono(12, 0.46); ctx.textAlign = 'left';
-    ctx.fillText(layers[i], mx + mw + 10, y + mh / layers.length * 0.66);
+    mono(12, 0.46, 'left'); ctx.fillText(layers[i], mx + mw + 10, y + mh / layers.length * 0.66);
   }
-  mono(11, 0.4); ctx.textAlign = 'left';
-  ctx.fillText('ONE CELL', mx, my - 10);
+  mono(11, 0.4, 'left'); ctx.fillText('ONE CELL', mx, my - 10);
 
-  // I-V
   const gx = 232, gy = 432, gw = 138, gh = 92;
   ctx.strokeStyle = hair(0.18);
   ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + gh); ctx.stroke();
   ctx.strokeStyle = hair(0.5);
   ctx.beginPath();
-  for (let i = 0; i <= 40; i++) {
-    const u = i / 40;
+  for (let i = 0; i <= 48; i++) {
+    const u = i / 48;
     const x = gx + u * gw;
-    const y = gy + gh - (Math.tanh((u - 0.5) * 3.4) * 0.5 + 0.5) * gh;
+    const y = gy + gh - (Math.tanh((u - 0.5) * 3.6) * 0.5 + 0.5) * gh;
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.stroke();
-  mono(11, 0.4); ctx.textAlign = 'left';
-  ctx.fillText('I-V, ONE DEVICE', gx, gy - 10);
+  mono(11, 0.4, 'left'); ctx.fillText('I–V, ONE DEVICE', gx, gy - 10);
 }
 
 function drawHVM(ctx, W, H) {
