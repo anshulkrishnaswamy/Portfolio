@@ -518,14 +518,19 @@ footer {
 
 /* card surface: slightly aged exposed concrete, kept low so the quote stays the brightest thing on the card.
    Source and licence for the texture are recorded in assets/CREDITS.md. */
-.stand::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(10, 12, 16, 0.42), rgba(8, 10, 14, 0.56)),
-    url("assets/concrete-card.jpg") center / cover no-repeat;
-  opacity: 0.26;
-  pointer-events: none;
+/* The referral cards are a slab of aged concrete, not a field of noise: the shared turbulence
+   surface is replaced by a photograph of a board-formed wall, sized so a single repeat spans
+   the card. Each card takes a different crop of the same wall so the formwork joint does not
+   land in the same place three times. Held behind a scrim so the quote and the credential line
+   stay legible. Source and licence: assets/CREDITS.md */
+.stand {
+  background-color: #0b0c10;
+  background-image:
+    linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)),
+    url("assets/concrete-card-1.jpg");
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
 }
-.stand > * { position: relative; z-index: 1; }
+.stands > .stand:nth-child(2) { background-image: linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)), url("assets/concrete-card-2.jpg"); }
+.stands > .stand:nth-child(3) { background-image: linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)), url("assets/concrete-card-3.jpg"); }
