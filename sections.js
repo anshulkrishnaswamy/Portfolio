@@ -151,10 +151,10 @@ function spinSlam(canvas, out) {
         ctx.closePath();
         if (fill) { ctx.fillStyle = fill; ctx.fill(); }
         if (stroke) {
-          // a filled box takes a dark edge: separation comes from the fill step against the base,
-          // never from the brightness of the outline
-          const light = fill && /^rgba\(\s*2[0-9][0-9]/.test(String(stroke));
-          ctx.strokeStyle = light ? 'rgba(0,0,0,0.5)' : stroke;
+          // a filled box takes a dark edge so the fill step does the separating; an unfilled quad is
+          // line work and keeps its stroke at full strength
+          const rim = fill && /^rgba\(\s*2[0-9][0-9]/.test(String(stroke));
+          ctx.strokeStyle = rim ? 'rgba(0,0,0,0.5)' : stroke;
           ctx.lineWidth = width || 0.6; ctx.stroke();
         }
       } });
@@ -665,7 +665,7 @@ function drawSequence(ctx, W, H, t, mobile) {
       const lvl = drain[i];
       const fx = L.cx + hw / 2 + (mobile ? 10 : 16);
       const bw = mobile ? 4 : 6;
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.strokeStyle = hair(0.14); ctx.lineWidth = 0.8;
       ctx.strokeRect(fx, y0, bw, h);
       ctx.fillStyle = hair(0.34);
       ctx.fillRect(fx, y1 - h * lvl, bw, h * lvl);
@@ -877,7 +877,7 @@ function drawPath(ctx, W, H) {
   const eb = { x: bx0, y: ty + 44 };
 
   // boundary
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
   ctx.strokeRect(W * 0.07, H * 0.10, W * 0.86, H * 0.80);
   ctx.setLineDash([]);
   label('DEVICE BOUNDARY · NO EGRESS', W * 0.07 + 10, H * 0.10 - 10, 0.45, 'left', 9);
@@ -924,7 +924,7 @@ function drawPathM(ctx, W, H) {
   ctx.save(); ctx.translate(tx + 22, (ty + tb) / 2); ctx.rotate(-Math.PI / 2);
   label('TTFA', 0, 0, 0.7, 'center', 10); ctx.restore();
 
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.setLineDash([7, 7]); ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
   ctx.strokeRect(W * 0.06, 22, W * 0.88, H - 52);
   ctx.setLineDash([]);
   label('NO EGRESS', W * 0.06 + 10, 16, 0.45, 'left', 9);
@@ -1675,18 +1675,16 @@ function animateAimc(canvas, out) {
     // substrate
     ctx.fillStyle = 'rgba(120,132,150,0.12)';
     ctx.fillRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
     ctx.strokeRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
     // oxide
     ctx.fillStyle = 'rgba(70,86,110,0.20)';
     ctx.fillRect(x0, top + hTop, w, hOx);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.34); ctx.strokeRect(x0, top + hTop, w, hOx);
     // electrodes
     ctx.fillStyle = 'rgba(168,182,204,0.34)';
     ctx.fillRect(x0, top, w, hTop);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.55); ctx.strokeRect(x0, top, w, hTop);
     ctx.fillStyle = 'rgba(168,182,204,0.34)';
     ctx.fillRect(x0, top + hTop + hOx, w, hBot);
     ctx.strokeRect(x0, top + hTop + hOx, w, hBot);
@@ -1787,7 +1785,7 @@ function animateAimc(canvas, out) {
         const k = 0.18 + 0.44 * (live ? 1 : 0.4);
         ctx.fillStyle = `rgba(168,196,232,${k})`;
         ctx.fillRect(x - 4, y - 10, 8, 20);
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.strokeStyle = hair(live ? 0.42 : 0.20); ctx.lineWidth = 0.8;
         ctx.strokeRect(x - 4, y - 10, 8, 20);
       }
     }
@@ -1805,7 +1803,7 @@ function animateAimc(canvas, out) {
       for (const dx of [-gap / 2 - bw / 2, gap / 2 + bw / 2]) {
         ctx.fillStyle = `rgba(176,204,240,${live ? 0.70 : 0.50})`;
         ctx.fillRect(x + dx - bw / 2, y - bh / 2, bw, bh);
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.strokeStyle = hair(live ? 0.55 : 0.36); ctx.lineWidth = 0.9;
         ctx.strokeRect(x + dx - bw / 2, y - bh / 2, bw, bh);
       }
       lab('−', x, y + 3, 0.66, 'center', 10);
@@ -2368,7 +2366,7 @@ const MESH = [
       ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y);
     }
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.18); ctx.lineWidth = 1;
     ctx.strokeRect(b.x, b.y, b.w, b.h);
   };
   const smooth = (v) => v * v * (3 - 2 * v);
@@ -2533,19 +2531,17 @@ const MESH = [
     const px = (v) => (mob ? 7 : 9);
 
     /* plan, lid off */
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.28); ctx.lineWidth = 1;
     ctx.setLineDash([5, 5]);
     ctx.strokeRect(plan.x - 9, plan.y - 9, plan.w + 18, plan.h + 18);
     ctx.setLineDash([]);
     lab(ctx, 'lid outline', plan.x - 9, plan.y - 15, 0.28, 'left', px());
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeRect(plan.x, plan.y, plan.w, plan.h);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.14);
     ctx.strokeRect(plan.x + 5, plan.y + 5, plan.w - 10, plan.h - 10);
 
     // busbar channel along the top
     const ch = { x: plan.x + 14, y: plan.y + 12, w: plan.w - 28, h: mob ? 12 : 16 };
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.22); ctx.strokeRect(ch.x, ch.y, ch.w, ch.h);
     ctx.strokeStyle = hair(0.1);
     for (let i = 1; i < 8; i++) {
@@ -2560,7 +2556,6 @@ const MESH = [
     const bw = (plan.w - 28 - 3 * (mob ? 6 : 10)) / 4;
     for (let i = 0; i < 4; i++) {
       const x = plan.x + 14 + i * (bw + (mob ? 6 : 10));
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
       ctx.strokeStyle = hair(0.24); ctx.strokeRect(x, baysTop, bw, baysH);
       hatch(ctx, x + 1, baysTop + 1, bw - 2, baysH - 2, 7, 0.07);
       lab(ctx, 'M' + (i + 1), x + 4, baysTop + 12, 0.34, 'left', px());
@@ -2569,16 +2564,14 @@ const MESH = [
 
     // BMS board bottom-left, coolant manifold right edge
     const bms = { x: plan.x + 14, y: baysTop + baysH + (mob ? 22 : 26), w: plan.w * 0.34, h: mob ? 16 : 22 };
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.22); ctx.strokeRect(bms.x, bms.y, bms.w, bms.h);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.12);
     for (let i = 0; i < 5; i++) {
       const x = bms.x + 6 + i * (bms.w - 12) / 5;
       ctx.strokeRect(x, bms.y + 4, (bms.w - 12) / 5 - 4, bms.h - 8);
     }
     lab(ctx, 'BMS', bms.x + bms.w + 8, bms.y + bms.h / 2 + 3, 0.3, 'left', px());
     const man = { x: plan.x + plan.w - 14 - (mob ? 10 : 14), y: baysTop, w: mob ? 10 : 14, h: baysH };
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.22); ctx.strokeRect(man.x, man.y, man.w, man.h);
     ctx.strokeStyle = hair(0.1);
     for (let i = 1; i < 6; i++) {
@@ -2591,7 +2584,7 @@ const MESH = [
     /* section through the wall */
     const wall = mob ? 7 : 9;
     const sx = sect.x, sy = sect.y + (mob ? 26 : 30), sw = sect.w, sh = sect.h - (mob ? 60 : 74);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
     ctx.strokeRect(sx, sy, sw, sh);
     hatch(ctx, sx, sy, sw, wall, 6, 0.1);
     hatch(ctx, sx, sy + sh - wall, sw, wall, 6, 0.1);
@@ -2601,7 +2594,6 @@ const MESH = [
     const ix = sx + wall + 5, iw = sw - 2 * wall - 10;
     const iy = sy + wall + 5, ih = sh - 2 * wall - 10;
     const busH = Math.max(6, ih * 0.16);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.26); ctx.strokeRect(ix, iy, iw, busH);
     hatch(ctx, ix + 1, iy + 1, iw - 2, busH - 2, 5, 0.09);
     lab(ctx, 'busbar', ix + iw - 3, iy + busH - 3, 0.34, 'right', px());
@@ -2610,7 +2602,6 @@ const MESH = [
     const gap = mob ? 4 : 8, mw = (iw - gap * 3) / 4;
     for (let i = 0; i < 4; i++) {
       const mx = ix + i * (mw + gap);
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
       ctx.strokeStyle = hair(0.24); ctx.strokeRect(mx, modTop, mw, modH);
       hatch(ctx, mx + 1, modTop + 1, mw - 2, modH - 2, 6, 0.08);
       ctx.strokeStyle = hair(0.1);
@@ -2622,7 +2613,7 @@ const MESH = [
     lab(ctx, 'module bays', sx + sw - 4, sy + sh + (mob ? 26 : 32), 0.3, 'right', px());
 
     // lid with gasket land
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.3);
     ctx.strokeRect(sx - 10, sy - (mob ? 12 : 16), sw + 20, mob ? 12 : 16);
     ctx.strokeStyle = hair(0.14);
     ctx.beginPath();
@@ -2644,7 +2635,6 @@ const MESH = [
     lab(ctx, 'mounting feet', sx + 0.16 * sw, sy + sh + (mob ? 26 : 32), 0.3, 'left', px());
     // bulkhead connector on the left face, vent on the right
     const con = { x: sx, y: sy + sh * 0.34, w: wall + 8, h: mob ? 16 : 20 };
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeStyle = hair(0.34); ctx.strokeRect(con.x - 8, con.y, con.w, con.h);
     ctx.strokeStyle = hair(0.16);
     for (let i = 0; i < 3; i++) {
@@ -2854,13 +2844,12 @@ const MESH = [
     ctx.stroke();
     lab(ctx, 'C', L.railB + 12, L.capY + 4, 0.34, 'left', px);
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
     ctx.strokeRect(L.mon.x, L.mon.y, L.mon.w, L.mon.h);
     lab(ctx, 'cell monitor', L.mon.x + 8, L.mon.y + 18, 0.55, 'left', px);
     lab(ctx, 'sense lines', L.mon.x + 8, L.mon.y + 32, 0.28, 'left', px);
     lab(ctx, 'from every tap', L.mon.x + 8, L.mon.y + 46, 0.22, 'left', px);
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.strokeRect(L.drv.x, L.drv.y, L.drv.w, L.drv.h);
     lab(ctx, 'gate drive', L.drv.x + 10, L.drv.y + 20, 0.55, 'left', px);
     lab(ctx, 'one pair enabled at a time', L.drv.x + 10, L.drv.y + 34, 0.28, 'left', px);
@@ -2871,7 +2860,7 @@ const MESH = [
     const s = mob ? 0.78 : 1.15;
     const px = mob ? 7 : 9;
     const x = box.x, y = box.y, w = box.w, h = box.h;
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.strokeStyle = hair(0.16); ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
     lab(ctx, 'ONE TRANSFER · TWO STEPS', x + 14, y + 20, 0.5, 'left', px);
 
