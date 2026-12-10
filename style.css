@@ -424,3 +424,18 @@ h2 .greek {
   padding-bottom: 2px;
 }
 .repo:hover { color: var(--ink); border-bottom-color: rgba(233, 236, 242, 0.6); }
+
+/* content scrolls under a band, not under a floating pill */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 58px;
+  z-index: 29;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0a0b0f 62%, rgba(10, 11, 15, 0.72));
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--conc-line);
+}
+@media (max-width: 640px) {
+  .topbar { height: 52px; }
+}
