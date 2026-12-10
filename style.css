@@ -201,7 +201,7 @@ h2 {
   border-top: 1px solid var(--hair);
   /* the same slab as every other surface, held quieter because these bars carry tracked caps at 9px */
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.82), rgba(7, 9, 13, 0.88)),
+    linear-gradient(180deg, rgba(9, 11, 15, 0.88), rgba(7, 9, 13, 0.92)),
     url("assets/concrete-panel.jpg");
   background-size: cover, cover;
   background-position: center, center 38%;
