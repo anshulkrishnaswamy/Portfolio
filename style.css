@@ -386,15 +386,13 @@ footer {
   will-change: transform;
 }
 
-/* plain boxes where the stone figures were */
-.stand { padding: 0; }
-.stand-mark {
-  height: 168px;
-  border-bottom: 1px solid var(--conc-line);
-  background:
-    linear-gradient(180deg, rgba(38,39,43,0.55), rgba(12,13,16,0.55)),
-    repeating-linear-gradient(90deg, rgba(214,210,200,0.05) 0 1px, transparent 1px 14px);
-}
+/* cards carry no figure and no caption: name, credentials, quote, the letter */
+#mentors { padding: 40px 0 56px; }
+.stand { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 0; }
+.stand h3 { margin: 0 0 8px; }
+.stand .cred { margin: 0 0 16px; }
+.stand .quote { margin: 0 0 20px; flex: 1 1 auto; }
+.stand button { align-self: flex-start; }
 
 .quote-src {
   margin: 10px 0 0;
