@@ -1334,9 +1334,9 @@ function spinSkopos(canvas, out) {
     if (auto && !drag) yaw += dt * 0.00016;
 
     ctx.clearRect(0, 0, W, H);
-    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.60);
+    const S = Math.min(W, H) * (W > 700 ? 0.92 : 0.74);
     const D = 3.4;
-    const cx = W / 2, cy = H * (W > 700 ? 0.40 : 0.34);
+    const cx = W / 2, cy = H * (W > 700 ? 0.40 : 0.30);
     const proj = (p) => {
       const q = rot(p);
       const f = D / (D + q[2]);
@@ -1350,10 +1350,10 @@ function spinSkopos(canvas, out) {
       ctx.strokeStyle = `rgba(150,182,222,${alpha})`; ctx.lineWidth = w || 1;
       ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
     };
-    for (let i = -3; i <= 3; i++) line([i * 0.7, 0, -2.2], [i * 0.7, 0, 2.2], 0.05);
-    for (let i = -3; i <= 3; i++) line([-2.1, 0, i * 0.7], [2.1, 0, i * 0.7], 0.05);
+    for (let i = -3; i <= 3; i++) line([i * 0.7, 0, -2.2], [i * 0.7, 0, 2.2], 0.035);
+    for (let i = -3; i <= 3; i++) line([-2.1, 0, i * 0.7], [2.1, 0, i * 0.7], 0.035);
     [-1.0, -0.5, 0, 0.5, 1.0].forEach((z, i) => {
-      line([-1.9, 0, z], [1.9, 0, z], i < 2 ? 0.34 : 0.22, 1.2);
+      line([-1.9, 0, z], [1.9, 0, z], i < 2 ? 0.62 : 0.40, i < 2 ? 1.6 : 1.2);
     });
     // nadir footprint directly under the aircraft
     const fp = [[-0.42, gy, -0.32], [0.42, gy, -0.32], [0.42, gy, 0.32], [-0.42, gy, 0.32]];
@@ -1387,13 +1387,14 @@ function spinSkopos(canvas, out) {
 
     // annotation
     const cam = proj([0, -0.19, 0.06]);
+    const camLab = W < 700 ? [W - 86, H * 0.60] : [cam[0] + 70, cam[1] + 38];
     const tip = proj([0.40, 0.02, 0.40]);
     const gl = proj([0.9, gy, 1.1]);
     ctx.font = MONO(10); ctx.fillStyle = 'rgba(233,236,242,0.62)';
     ctx.textAlign = 'left';
     ctx.strokeStyle = 'rgba(233,236,242,0.26)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(cam[0] + 6, cam[1] + 4); ctx.lineTo(cam[0] + 64, cam[1] + 34); ctx.stroke();
-    ctx.fillText('CAMERA', cam[0] + 70, cam[1] + 38);
+    ctx.beginPath(); ctx.moveTo(cam[0] + 4, cam[1] + 4); ctx.lineTo(camLab[0] - 6, camLab[1] - 4); ctx.stroke();
+    ctx.fillText('CAMERA', camLab[0], camLab[1]);
     if (W < 700) {
       ctx.beginPath(); ctx.moveTo(16, 22); ctx.lineTo(tip[0], tip[1] - 8); ctx.stroke();
       ctx.fillText('AIRFRAME · REPRESENTATIVE', 20, 26);
