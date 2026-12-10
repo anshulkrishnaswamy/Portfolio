@@ -24,10 +24,17 @@ formwork joint does not land in the same place three times.
 
 Background field. See the commit that introduced it for provenance.
 
-## assets/concrete-panel.jpg and concrete-joint.jpg
+## assets/concrete-slab.jpg and assets/concrete-card-1.jpg
 
-The same wall as the referral cards, used as the shared surface behind plates, readouts and caption bars.
+One material for the whole page: the same wall, one crop, one tint.
 
-- `concrete-panel.jpg`: a joint-free 250 x 152 pixel window of the same 1k diffuse map, so the surface can sit under text without a joint crossing it. Low-passed to display size, tonal spread normalised, cooled with the same channel values as the cards.
-- `concrete-joint.jpg`: a 800 x 32 pixel strip cut across the formwork joint at row 453 of the same map, cooled with the same values. It is placed as a thin band on the lower edge of the compute bay block and the caption bars, so the joint is present on the page without ever running through a line of text.
-- Source, licence and authorship: as above, Poly Haven "Concrete Slab Wall", CC0 1.0 Universal, no attribution required.
+- Source: Poly Haven, "Concrete Slab Wall", https://polyhaven.com/a/concrete_slab_wall
+- Licence: CC0 1.0 Universal, public domain dedication, no attribution required
+  (https://polyhaven.com/license). Credit given here for provenance.
+- `concrete-slab.jpg`: the cleanest 250 x 152 pixel window of the 1k diffuse map, chosen by scanning
+  the map for the window with the fewest bright pixels, low-passed to the size it is displayed at,
+  with its highs clipped about one sigma above the slab's own base so no blotch reads as a blemish,
+  then normalised to one mean and cooled with one set of channel values. Every panel, readout and
+  caption bar on the page uses this single crop at one scrim, so there are no joins to find.
+- `concrete-card-1.jpg`: the same treatment applied to the window that carries the formwork joint,
+  used on the three referral cards, where the joint sits in the lower third.

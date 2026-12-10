@@ -198,13 +198,14 @@ h2 {
   justify-content: space-between;
   gap: 16px;
   padding: 9px 14px;
-  border-top: 1px solid var(--hair);
-  /* the same slab as every other surface, held quieter because these bars carry tracked caps at 9px */
+  border-top: 1px solid rgba(0, 0, 0, 0.55);
+  /* the same slab and tint; a bar is only 30px tall, so it is scaled to its width and sampled
+     from the middle of the crop rather than zoomed by cover, which would land on one band */
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.88), rgba(7, 9, 13, 0.92)),
-    url("assets/concrete-panel.jpg");
-  background-size: cover, cover;
-  background-position: center, center 38%;
+    linear-gradient(180deg, rgba(9, 11, 15, 0.86), rgba(7, 9, 13, 0.90)),
+    url("assets/concrete-slab.jpg");
+  background-size: 100% 480px, 100% 480px;
+  background-position: center top, center top;
   background-repeat: no-repeat, no-repeat;
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -212,15 +213,7 @@ h2 {
   color: rgba(233, 236, 242, 0.36);
 }
 .plate-bar b { color: rgba(233, 236, 242, 0.6); font-weight: 500; }
-.plate-bar::before {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 6px;
-  background: url("assets/concrete-joint.jpg") center / 100% 100% no-repeat;
-  opacity: 0.28;
-  pointer-events: none;
-}
+
 
 /* ---------------------------------------------------------------- readout */
 .readout {
@@ -399,15 +392,17 @@ h2 a.title-link:active, .stand:active { transform: scale(0.985); }
 h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color 180ms ease; }
 @media (prefers-reduced-motion: reduce) { h2 a.title-link, .stand { transition: none; } }
 .plate, .stand, .readout {
-  border: 1px solid var(--conc-line);
+  /* one material for the whole page: a single crop of the wall, one tint, one scrim.
+     The edge is a dark line rather than a light one, so the panel has no bright rim. */
+  border: 1px solid rgba(0, 0, 0, 0.55);
   background-color: #0b0c10;
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.74), rgba(7, 9, 13, 0.84)),
-    url("assets/concrete-panel.jpg");
+    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
+    url("assets/concrete-slab.jpg");
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
-  box-shadow: 0 1px 0 rgba(214, 210, 200, 0.06), 0 30px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
 }
 .plate { padding: 0; }
 .plate.space { background: transparent; background-image: none; box-shadow: none; border-color: rgba(233, 236, 242, 0.14); }
@@ -428,23 +423,14 @@ h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color
   background-color: #0b0c10;
   background-image:
     linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
-    url("assets/concrete-panel.jpg");
+    url("assets/concrete-slab.jpg");
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
 }
-#hestia-read::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: 8px;
-  height: 8px;
-  background: url("assets/concrete-joint.jpg") center / 100% 100% no-repeat;
-  opacity: 0.42;
-  pointer-events: none;
-}
 #hestia-read .mine {
   background: rgba(6, 8, 12, 0.62);
-  border-color: rgba(233, 236, 242, 0.20);
+  border-color: rgba(0, 0, 0, 0.55);
 }
 .eyebrow {
   display: inline-block;
@@ -567,19 +553,15 @@ footer {
 
 /* card surface: slightly aged exposed concrete, kept low so the quote stays the brightest thing on the card.
    Source and licence for the texture are recorded in assets/CREDITS.md. */
-/* The referral cards are a slab of aged concrete, not a field of noise: the shared turbulence
-   surface is replaced by a photograph of a board-formed wall, sized so a single repeat spans
-   the card. Each card takes a different crop of the same wall so the formwork joint does not
-   land in the same place three times. Held behind a scrim so the quote and the credential line
-   stay legible. Source and licence: assets/CREDITS.md */
+/* The referral cards are a slab of the same wall as everything else, at the same tint and the
+   same scrim; the crop carries the formwork joint, placed so it sits in the lower third of the
+   card. Source and licence: assets/CREDITS.md */
 .stand {
   background-color: #0b0c10;
   background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)),
+    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
     url("assets/concrete-card-1.jpg");
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
 }
-.stands > .stand:nth-child(2) { background-image: linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)), url("assets/concrete-card-2.jpg"); }
-.stands > .stand:nth-child(3) { background-image: linear-gradient(180deg, rgba(9, 11, 15, 0.67), rgba(7, 9, 13, 0.79)), url("assets/concrete-card-3.jpg"); }
