@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=mesh2">
+<link rel="stylesheet" href="./style.css?v=energy1">
 </head>
 <body>
 
@@ -61,6 +61,7 @@
       </div>
       <div class="readout" id="aimc-read"></div>
       <p class="lede">Cooling does not buy accuracy in this model. The detector scores the same at 300 K, 77 K and 4 K, because programming noise dominates thermal noise at every one of them; what cooling does change is the wire, and the wire was already small for kilo-ohm devices. The risk that would break the case is device-to-device spread in activation energy, which no single gain fix removes: at a 30 meV mean and 10 percent spread the error after calibration is 33 percent, and at 30 percent spread it is 80 percent.</p>
+      <p class="lede">The energy case was tested against a microcontroller rather than assumed. Feature extraction stays digital in every variant, about 2,300 operations, and on stated constants of 30 pJ per int8 multiply on a low-power MCU, 0.2 pJ per analog multiply and 20 pJ per conversion, one inference costs 69 nJ for the features alone, 71 nJ for the features with a 64-multiply logistic regression on the MCU, 88 nJ for the features with a 640-multiply network on the MCU, and 71 nJ for the same network on the analog array, where the array saves 17 nJ of multiply energy and spends 1.5 nJ on converters. At one inference per second that is 70 to 90 nW of average power against an assumed 2,000 nW of MCU sleep power. Feature extraction and sleep dominate at this model size, so the analog path does not win: it pays only where a decision needs thousands of multiplies or the inference rate is high. The constants are assumptions, not measurements, so the size of the gap is indicative and not a result.</p>
       <div class="results" id="aimc-results">
         <figure class="res" data-plot="wire"></figure>
         <figure class="res" data-plot="jj"></figure>
@@ -180,7 +181,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=mesh2"></script>
-<script src="./sections.js?v=mesh2"></script>
+<script src="./app.js?v=energy1"></script>
+<script src="./sections.js?v=energy1"></script>
 </body>
 </html>

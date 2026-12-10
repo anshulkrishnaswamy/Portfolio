@@ -1953,8 +1953,12 @@ const MESH = [
       const mix = (a) => 'rgb(' + Math.round(8 + 225 * a) + ',' + Math.round(10 + 226 * a) + ',' + Math.round(16 + 226 * a) + ')';
       const L = [-0.38, -0.52, 0.76], Ln = Math.hypot(L[0], L[1], L[2]);
       const lx = L[0] / Ln, ly = L[1] / Ln, lz = L[2] / Ln;
-      /* Lighting normals come from a 5 x 5 mean of the height field, so the form reads as one
-         mass. The geometry itself stays the stepped column mesh: nothing is smoothed. */
+      /* Tone is an interpretation, height is the data. The normals that decide a face's tone
+         come from a 5 x 5 mean of the height field so the mass reads as one object; the geometry
+         drawn is the untouched stepped column mesh, no smoothing and no interpolated heights.
+         Do not "simplify" this back to per-quad normals: a column mesh has a step at almost every
+         cell boundary, so per-quad normals turn the surface into vertical hatching and the form
+         stops reading. */
       const Hs = new Float64Array(nx * ny);
       for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
