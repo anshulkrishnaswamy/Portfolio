@@ -1018,3 +1018,13 @@ menu.querySelectorAll('a').forEach((a) =>
 );
 
 /* background is a single fixed image; nothing moves with scroll */
+
+/* Tactile feedback where the platform exposes it. iOS Safari does not give a
+   web page the Vibration API at all, so there the press is carried by scale. */
+(function haptics() {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  const targets = 'h2 a.title-link, .menu-btn, .stand, .plate canvas';
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest(targets)) navigator.vibrate(6);
+  }, { passive: true });
+})();
