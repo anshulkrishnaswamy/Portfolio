@@ -308,6 +308,24 @@ function spinSlam(canvas, out) {
           ctx.fillStyle = 'rgba(240,246,255,0.97)'; ctx.fill();
         } });
       }
+      // coverage: the footprint the sweep reaches on the terrain, then a sample of rays
+      (() => {
+        const ring = [];
+        for (let k = 0; k < 24; k++) {
+          const an = k / 24 * Math.PI * 2;
+          const px = x + Math.cos(an) * 13, py = y + Math.sin(an) * 13;
+          const q = P([px, py, ground(px, py) + 0.05]);
+          if (!q) return;
+          ring.push(q);
+        }
+        items.push({ d: ring[0][2] + 3, f: () => {
+          ctx.save(); ctx.setLineDash([2, 4]);
+          ctx.strokeStyle = 'rgba(120,190,255,0.16)'; ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ring.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+          ctx.closePath(); ctx.stroke(); ctx.restore();
+        } });
+      })();
       // lidar: six azimuths by four elevations, with the returns drawn as points
       const r = mulberry(700 + i);
       for (let a = 0; a < 6; a++) for (let e = 0; e < 4; e++) {
@@ -342,39 +360,53 @@ function spinSlam(canvas, out) {
     items.sort((p, q) => q.d - p.d);
     for (const it of items) it.f();
 
-    /* annotation layer: labels sit in the margins, leaders carry them to the part */
+    /* annotation: two balanced margin columns, slot order following the anchors
+       so no two leaders on a side cross, and each label takes the nearer margin */
     anchors = [];
-    const mark = (id, p3, side, yf, text) => {
-      const p = P(p3);
-      if (!p) return;
-      const px = compact ? 10 : 16;
-      const x = side === 'left' ? px : W - px;
-      const y = Math.round(H * yf);
-      ctx.strokeStyle = hair(0.38); ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(p[0], p[1]);
-      ctx.lineTo(side === 'left' ? x + 6 : x - 6, y - 4);
-      ctx.stroke();
-      ctx.fillStyle = hair(0.9);
-      ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, 7); ctx.fill();
-      ctx.strokeStyle = hair(0.38);
-      ctx.beginPath();
-      ctx.moveTo(side === 'left' ? x : x, y - 9);
-      ctx.lineTo(side === 'left' ? x : x, y + 1);
-      ctx.stroke();
-      ctx.font = MONO(compact ? 9 : 10);
-      ctx.textAlign = side === 'left' ? 'left' : 'right';
-      ctx.fillStyle = hair(0.82);
-      ctx.fillText(text, side === 'left' ? x + 6 : x - 6, y);
-      anchors.push({ id, x: p[0], y: p[1] });
-    };
-    const d0 = drones[0], d1 = drones[1];
-    mark('voxels', [SOLID[0][0], -11, ground(SOLID[0][0], -11) + 15], 'left', compact ? 0.09 : 0.17, '0.5 m VOXEL · 2 HITS');
-    mark('lidar', [d0[0], d0[1], d0[2] + 1.2], 'left', compact ? 0.155 : 0.30, '72 × 12 LIDAR · 14 m');
-    mark('accuracy', [-19, 13, ground(-19, 13) + 1.2], 'left', compact ? 0.22 : 0.43, 'POSE σ 0.56–1.52 m');
-    mark('controller', [d1[0], d1[1], d1[2] - 2.4], 'right', compact ? 0.12 : 0.21, 'CASCADE · 2.5 m CLEARANCE');
-    mark('mesh', [21, 14, 2.6], 'right', compact ? 0.185 : 0.36, 'MESH · 19 % LOSS');
-    if (!compact) mark('export', [SOLID[2][0], SOLID[2][3], ground(6, -14) + 21], 'right', 0.51, 'OBJ / PLY');
+    const list = [
+      { id: 'voxels', p: [SOLID[0][0], -11, ground(SOLID[0][0], -11) + 15], t: compact ? '0.5 m VOXEL' : '0.5 m VOXEL · 2 HITS' },
+      { id: 'lidar', p: [drones[0][0], drones[0][1], drones[0][2] + 1.2], t: compact ? 'LIDAR 72 × 12 · 14 m' : 'LIDAR · 72 AZ × 12 EL · 14 m' },
+      { id: 'accuracy', p: [-19, 13, ground(-19, 13) + 1.2], t: 'POSE σ 0.56–1.52 m' },
+      { id: 'controller', p: [drones[1][0], drones[1][1], drones[1][2] - 2.4], t: compact ? 'CASCADE · 2.5 m' : 'CASCADE · 2.5 m CLEARANCE' },
+      { id: 'mesh', p: [21, 14, 2.6], t: 'MESH · 19 % LOSS' },
+      { id: 'export', p: [SOLID[2][0], SOLID[2][3], ground(6, -14) + 21], t: 'OBJ / PLY' },
+    ].filter((m) => !compact || ['voxels', 'lidar', 'controller', 'mesh'].includes(m.id))
+      .map((m) => ({ ...m, s: P(m.p) }))
+      .filter((m) => m.s)
+      .sort((a, b) => a.s[0] - b.s[0]);
+    const leftC = [], rightC = [];
+    list.forEach((m) => (m.s[0] < W / 2 ? leftC : rightC).push(m));
+    const target = Math.ceil(list.length / 2);
+    const from = leftC.length > rightC.length ? leftC : rightC;
+    const to = from === leftC ? rightC : leftC;
+    while (from.length > target && from.length - to.length > 1) {
+      let bestI = 0, bestCost = 1e9;
+      from.forEach((m, i) => {
+        const cost = Math.abs(m.s[0] - W / 2);
+        if (cost < bestCost) { bestCost = cost; bestI = i; }
+      });
+      to.push(from.splice(bestI, 1)[0]);
+    }
+    const columns = [leftC, rightC];
+    ctx.font = MONO(compact ? 9 : 10);
+    columns.forEach((col, ci) => {
+      const side = ci === 0 ? 'left' : 'right';
+      const x = side === 'left' ? (compact ? 10 : 16) : W - (compact ? 10 : 16);
+      const n = col.length;
+      col.sort((a, b) => a.s[1] - b.s[1]).forEach((m, i) => {
+        const y = Math.round(H * ((compact ? 0.15 : 0.5) + (i - (n - 1) / 2) * (compact ? 0.085 : 0.115)));
+        const tx = side === 'left' ? x + 6 : x - 6;
+        ctx.strokeStyle = hair(0.36); ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(m.s[0], m.s[1]); ctx.lineTo(tx, y - 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 1); ctx.stroke();
+        ctx.fillStyle = hair(0.9);
+        ctx.beginPath(); ctx.arc(m.s[0], m.s[1], 1.8, 0, 7); ctx.fill();
+        ctx.textAlign = side === 'left' ? 'left' : 'right';
+        ctx.fillStyle = hair(0.82);
+        ctx.fillText(m.t, tx, y);
+        anchors.push({ id: m.id, x: m.s[0], y: m.s[1] });
+      });
+    });
 
     const cl = P([-25, 17.5, 16]);
     if (cl) {

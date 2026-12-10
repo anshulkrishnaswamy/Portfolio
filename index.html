@@ -22,7 +22,7 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=slam2">
+<link rel="stylesheet" href="./style.css?v=slam3">
 </head>
 <body>
 
@@ -33,9 +33,9 @@
 <div class="topbar" aria-hidden="true"></div>
 <button class="menu-btn" id="menu-btn" type="button" aria-controls="menu"><i></i>Starmap</button>
 <nav class="menu" id="menu" hidden>
-  <a href="#aimc"><em>Mnemosyne</em>AIMC</a>
-  <a href="#hv"><em>Ares · Mars</em>Pravaig</a>
-  <a href="#slam"><em>Daedalus</em>SLAM</a>
+  <a href="#aimc"><em>AKADEMIA-6b</em>AIMC</a>
+  <a href="#hv"><em>KERAUNOS-2c</em>Pravaig</a>
+  <a href="#slam"><em>TOPOS-3c</em>SLAM</a>
   <a href="#mentors">The people who checked it</a>
 </nav>
 
@@ -50,7 +50,7 @@
 
   <section id="aimc">
     <div class="wrap">
-      <p class="epithet">Mnemosyne</p>
+      <p class="epithet">AKADEMIA-6b</p>
       <h2>AIMC</h2>
       <a class="repo" href="https://github.com/anshulkrishnaswamy/AIMC-project">GitHub <span aria-hidden="true">↗</span></a>
       <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path, which is the point.</p>
@@ -64,7 +64,7 @@
 
   <section id="hv">
     <div class="wrap">
-      <p class="epithet">Ares · Mars</p>
+      <p class="epithet">KERAUNOS-2c</p>
       <h2>Pravaig</h2>
       <p class="lede">A 600 V pack for a VTOL drone, drawn as the path that actually closes: modules into precharge, contactors, fuse and shunt, with the BMS watching all of it and a shared-inductor balancer that moves charge instead of burning it. The binding constraint is thermal margin at VTOL discharge rates, and every other choice in the pack is made against it.</p>
       <div class="plate">
@@ -77,7 +77,7 @@
 
   <section id="slam">
     <div class="wrap">
-      <p class="epithet">Daedalus</p>
+      <p class="epithet">TOPOS-3c</p>
       <h2>SLAM</h2>
       <p class="lede">A swarm that maps a site in three dimensions and hands back a vector file. Three layers meet in one picture: flight dynamics under a cascade controller, a lidar sweeping 72 azimuths by 12 elevations, and a mesh that carries the map between drones over a radio that loses packets. The map is a 3-D voxel occupancy grid, 0.5 m to an edge and occupied at two hits, and that choice is what makes the output a mesh rather than an elevation surface: a height field throws away everything that is not a top surface. The same choice sets the accuracy ceiling, because a voxel holds a hit count and never a probability.</p>
       <div class="plate">
@@ -134,7 +134,7 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=slam2"></script>
-<script src="./sections.js?v=slam2"></script>
+<script src="./app.js?v=slam3"></script>
+<script src="./sections.js?v=slam3"></script>
 </body>
 </html>
