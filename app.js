@@ -381,7 +381,7 @@ const MENTORS = [
   {
     id: 'srini',
     name: 'Srinivas Katta',
-    cred: 'Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU',
+    cred: 'Mentor · Founder@RuleZero, Founding Partner@IndusLaw · BA LLB, NLSIU',
     excerpt: 'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer.',
   },
 ];
