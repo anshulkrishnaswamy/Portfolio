@@ -33,8 +33,8 @@
   --bg: hsl(var(--h) 42% 3%);
   --ink: hsl(var(--h) 33% 93%);
   --ink-2: hsl(var(--h) 22% 82%);
-  --dim: hsl(var(--h) 12% 65%);
-  --dim-2: hsl(var(--h) 10% 54%);
+  --dim: hsl(var(--h) 13% 74%);
+  --dim-2: hsl(var(--h) 11% 62%);
   --conc-1: hsl(var(--h) 7% 11%);
   --conc-2: hsl(var(--h) 7% 16%);
   --conc-3: hsl(var(--h) 9% 71%);
@@ -44,7 +44,7 @@
 
   /* channels, so any alpha is derived rather than typed by hand */
   --ink-rgb: 233 236 242;
-  --dim-rgb: 154 163 178;
+  --dim-rgb: 182 190 202;
   --conc-3-rgb: 171 177 183;
   --slab-rgb: 9 11 15;
   --shadow-rgb: 4 6 12;
@@ -219,6 +219,29 @@ html.has-stars .stars::before { opacity: 0; }
 }
 
 /* ---------------------------------------------------------------- menu */
+/* nothing runs under the fixed menu icon: a soft scrim sits behind it, dark
+   enough to carry the icon over body copy and light enough to leave the
+   starfield alone at the top of the hero */
+.top-scrim {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 104px;
+  z-index: 30;
+  pointer-events: none;
+  /* it arrives once the page has moved: on the opening screen the sky above
+     the name is the point, and there is nothing under the icon to protect */
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+  background: linear-gradient(
+    180deg,
+    rgb(var(--slab-rgb) / 0.88) 0%,
+    rgb(var(--slab-rgb) / 0.74) 46%,
+    rgb(var(--slab-rgb) / 0.34) 78%,
+    rgb(var(--slab-rgb) / 0) 100%
+  );
+}
+.is-scrolled .top-scrim { opacity: 1; }
+
 .menu-btn {
   position: fixed;
   /* the icon shares the content column's right edge: one alignment line, not two */

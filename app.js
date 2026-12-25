@@ -576,7 +576,20 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); menuClose(true); }
 });
 
-/* background is a single fixed image; nothing moves with scroll */
+/* background is a single fixed image; nothing moves with scroll. The one thing
+   that follows the scroll position is the scrim under the fixed menu icon: it
+   is there so a line of type never passes under the icon, and it is absent on
+   the opening screen, where there is nothing to protect. */
+(function scrim() {
+  const root = document.documentElement;
+  let on = false;
+  const read = () => {
+    const want = window.scrollY > 120;
+    if (want !== on) { on = want; root.classList.toggle('is-scrolled', want); }
+  };
+  read();
+  window.addEventListener('scroll', read, { passive: true });
+})();
 
 /* ---------------------------------------------------------------- hero skin */
 /* A polished black surface across the first screen that conceals a real
