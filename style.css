@@ -1,19 +1,111 @@
+/* ============================================================================
+   Anshul Krishnaswamy — engineering, drawn
+
+   One design system, defined once and used everywhere. Nothing below invents a
+   colour, a duration, an easing, an inset or a shadow: every value comes from
+   the token block, so a change lands on the whole page at once instead of
+   drifting surface by surface.
+
+   Rules that are not up for grabs, and the tokens that keep them:
+   - space + industrial, black and white, colour only in the stars
+   - one hue for every shade (--h); no warm grey beside a cool one
+   - one concrete material, one crop, one tint, one scrim (--slab, --slab-scrim)
+   - no white hairline borders, no padding around an image, clean joins
+   - no instructional copy, no eyebrow labels, no placeholder text, no sources
+     at the bottom, no dots or number markers
+   ========================================================================= */
+
 @font-face { font-family: "Aime"; src: url("./assets/KZYIEKM3.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Aime"; src: url("./assets/RK4X2PXO.woff2") format("woff2"); font-weight: 300; font-display: swap; }
 @font-face { font-family: "GT America"; src: url("./assets/2L3TNOC4.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "GT America"; src: url("./assets/GWBPHQBQ.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 
 :root {
-  --ink: #e9ecf2;
-  --conc-1: #1b1c1f;
-  --conc-2: #26272b;
-  --conc-3: #b7b2a6;
-  --conc-line: rgba(214, 210, 200, 0.16);
-  --dim: #9aa3b2;
-  --hair: rgba(233, 236, 242, 0.14);
-  --bg: #04050a;
+  /* ---- hue: one, for every shade on the page -------------------------- */
+  --h: 220;
+
+  /* ---- colour ramp ---------------------------------------------------- */
+  --bg: hsl(var(--h) 42% 3%);
+  --ink: hsl(var(--h) 33% 93%);
+  --ink-2: hsl(var(--h) 22% 82%);
+  --dim: hsl(var(--h) 12% 65%);
+  --dim-2: hsl(var(--h) 10% 54%);
+  --conc-1: hsl(var(--h) 7% 11%);
+  --conc-2: hsl(var(--h) 7% 16%);
+  --conc-3: hsl(var(--h) 9% 71%);
+  --hair: hsl(var(--h) 30% 90% / 0.14);
+  --hair-2: hsl(var(--h) 30% 90% / 0.30);
+  --conc-line: hsl(var(--h) 12% 82% / 0.16);
+
+  /* channels, so any alpha is derived rather than typed by hand */
+  --ink-rgb: 233 236 242;
+  --dim-rgb: 154 163 178;
+  --conc-3-rgb: 171 177 183;
+  --slab-rgb: 9 11 15;
+  --shadow-rgb: 4 6 12;
+
+  /* ---- the one material ----------------------------------------------- */
+  --slab: url("assets/concrete-slab.jpg");
+  /* eased, not linear: the stops sit where a smooth ramp puts them, so the
+     scrim has no visible band where the gradient's rate changes */
+  --slab-scrim: linear-gradient(
+    180deg,
+    rgb(var(--slab-rgb) / 0.80) 0%,
+    rgb(var(--slab-rgb) / 0.81) 16%,
+    rgb(var(--slab-rgb) / 0.83) 50%,
+    rgb(var(--slab-rgb) / 0.85) 84%,
+    rgb(var(--slab-rgb) / 0.86) 100%
+  );
+
+  /* ---- type ----------------------------------------------------------- */
   --serif: "Aime", Georgia, serif;
   --mono: "GT America", "KMR Melange Grotesk", system-ui, sans-serif;
+  --fs-label: 10px;      /* the smallest type on the page; never lighter than 500 */
+  --fs-small: 11px;
+  --fs-body: 13px;
+  --fs-lede: 13px;
+  --lh-body: 21px;
+  --w-body: 400;
+  --w-label: 500;        /* small text is never set in a thin weight */
+  --w-title: 500;
+  --track-label: 0.2em;
+  --track-label-wide: 0.24em;
+  --measure: 62ch;
+
+  /* ---- space: one scale, one gutter, one inset ------------------------ */
+  --maxw: 1240px;
+  --gutter: 48px;
+  --inset: 18px;
+  --s1: 6px;
+  --s2: 10px;
+  --s3: 14px;
+  --s4: 18px;
+  --s5: 26px;
+  --s6: 38px;
+  --section-y: 120px;
+
+  /* ---- motion: every animation on the page runs at 60 fps or better ---
+     durations are long enough to read and short enough to stay out of the
+     way; nothing steps on a timer slower than a frame. */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --dur-4: 340ms;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-squash: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ---- shadow: tinted with the page's own hue, never neutral black ---- */
+  --shadow-plate: 0 30px 70px rgb(var(--shadow-rgb) / 0.62);
+  --shadow-menu: 0 24px 60px rgb(var(--shadow-rgb) / 0.66);
+  --shadow-card: 0 14px 34px rgb(var(--shadow-rgb) / 0.44);
+  --shadow-text: 0 1px 24px rgb(var(--shadow-rgb) / 0.55);
+
+  /* ---- focus: never removed, on any surface --------------------------- */
+  --focus-color: hsl(var(--h) 46% 80%);
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --focus: var(--focus-width) solid var(--focus-color);
 }
 
 * { box-sizing: border-box; }
@@ -24,29 +116,70 @@ html, body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--mono);
+  font-weight: var(--w-body);
   -webkit-font-smoothing: antialiased;
 }
 
-body { overflow-x: hidden; }
+/* nothing scrolls sideways: the real causes are fixed at the source (see
+   .wrap, .menu, .letter-card, .quote) and this is only the belt to that brace */
+html { overflow-x: clip; }
+body { overflow-x: clip; }
 
+/* the focus ring is a right, not a decoration: it survives every hover,
+   every reset and every component rule below */
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: 1px;
+}
+:focus:not(:focus-visible) { outline: none; }
+
+/* ------------------------------------------------------------------ sky */
 .stars {
   position: fixed;
   inset: -2px 0 0 0;
   z-index: 0;
   pointer-events: none;
-  background-image: url("./assets/stars.jpg");
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center 30%;
+  background-image: url("./assets/stars.jpg");
 }
+/* skeleton handoff: the field arrives as a flat tone and the photograph is
+   revealed under it once it has decoded, so there is no hard swap and no flash */
+.stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transition: opacity var(--dur-4) var(--ease-out);
+}
+html.has-stars .stars::before { opacity: 0; }
+
 .veil {
   position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
+  /* eased stops rather than two: the ramp has no visible knee */
   background:
-    radial-gradient(120% 80% at 25% 35%, rgba(4, 5, 10, 0.90) 0%, rgba(4, 5, 10, 0.62) 45%, rgba(4, 5, 10, 0.80) 100%),
-    linear-gradient(180deg, rgba(4, 5, 10, 0.22), rgba(4, 5, 10, 0.32) 40%, rgba(4, 5, 10, 0.65));
+    radial-gradient(
+      120% 80% at 25% 35%,
+      hsl(var(--h) 42% 3% / 0.90) 0%,
+      hsl(var(--h) 42% 3% / 0.83) 15%,
+      hsl(var(--h) 42% 3% / 0.72) 33%,
+      hsl(var(--h) 42% 3% / 0.66) 50%,
+      hsl(var(--h) 42% 3% / 0.72) 72%,
+      hsl(var(--h) 42% 3% / 0.80) 100%
+    ),
+    linear-gradient(
+      180deg,
+      hsl(var(--h) 42% 3% / 0.22) 0%,
+      hsl(var(--h) 42% 3% / 0.26) 20%,
+      hsl(var(--h) 42% 3% / 0.30) 40%,
+      hsl(var(--h) 42% 3% / 0.47) 70%,
+      hsl(var(--h) 42% 3% / 0.65) 100%
+    );
 }
 .grain {
   position: fixed;
@@ -61,7 +194,8 @@ body { overflow-x: hidden; }
 /* ---------------------------------------------------------------- menu */
 .menu-btn {
   position: fixed;
-  right: 26px;
+  /* the icon shares the content column's right edge: one alignment line, not two */
+  right: max(var(--gutter), calc((100% - var(--maxw)) / 2));
   top: calc(22px + env(safe-area-inset-top, 0px));
   z-index: 40;
   display: block;
@@ -71,94 +205,166 @@ body { overflow-x: hidden; }
   color: var(--ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 90ms ease;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform var(--dur-1) var(--ease-out);
+  will-change: transform;
 }
-.menu-btn:hover { color: var(--ink); }
-.menu-btn:active { transform: scale(0.92); }
-.menu-btn i { display: block; width: 20px; height: 1px; background: currentColor; box-shadow: 0 6px 0 currentColor; }
-@media (prefers-reduced-motion: reduce) { .menu-btn { transition: none; } }
+.menu-btn i {
+  display: block;
+  width: 20px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 6px 0 currentColor;
+  transition: transform var(--dur-3) var(--ease-squash), box-shadow var(--dur-2) var(--ease-out);
+  will-change: transform;
+}
+/* toggle squash: the two bars stretch as they swing into the cross, then land */
+.menu-btn[aria-expanded="true"] i { transform: translateY(3px) rotate(45deg) scaleX(1.08); box-shadow: 0 0 0 currentColor; }
+.menu-btn[aria-expanded="true"] i::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 1px;
+  margin-top: -1px;
+  background: currentColor;
+  transform: rotate(-90deg);
+}
 
 .menu {
   position: fixed;
-  right: 26px;
+  right: max(var(--gutter), calc((100% - var(--maxw)) / 2));
   top: 60px;
   z-index: 39;
   width: 268px;
-  padding: 10px 0;
-  border: 1px solid var(--hair);
-  max-height: calc(100vh - 72px);
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: var(--s2) 0;
+  /* no hairline edge: the panel is a surface, not a box */
+  border: 0;
+  max-height: calc(100svh - 72px);
+  max-height: calc(100dvh - 72px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: rgba(6, 8, 13, 0.94);
+  background: hsl(var(--h) 22% 5% / 0.94);
   backdrop-filter: blur(10px);
-  transform-origin: top right;
-  transition: opacity 160ms ease, transform 160ms ease;
+  box-shadow: var(--shadow-menu);
+  /* origin aware: the panel grows out of the icon that opened it (the origin
+     is measured in app.js and written to --menu-ox / --menu-oy) */
+  transform-origin: var(--menu-ox, 100%) var(--menu-oy, 0px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px) scale(0.94);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-3) var(--ease-out),
+    visibility 0s linear var(--dur-2);
 }
-.menu[hidden] { display: block; opacity: 0; transform: translateY(-6px) scale(0.98); pointer-events: none; }
+.menu.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-3) var(--ease-out),
+    visibility 0s;
+}
+
+/* the pill the pointer glides under: it stretches to reach the new item and
+   then settles, so the leading edge always moves first */
+.menu-pill {
+  position: absolute;
+  left: 0;
+  width: 0;
+  top: 0;
+  height: 0;
+  background: hsl(var(--h) 30% 90% / 0.10);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.menu-pill.is-on { opacity: 1; }
+
 .menu a {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   height: 45px;
-  padding: 0 16px 8px;
+  padding: 0 var(--inset) 8px;
   color: var(--dim);
   text-decoration: none;
-  font-size: 11px;
+  font-size: var(--fs-small);
+  font-weight: var(--w-label);
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: color var(--dur-2) var(--ease-out);
 }
-.menu a span { color: rgba(233, 236, 242, 0.8); font-size: 9.5px; letter-spacing: 0.16em; }
-.menu a:hover { color: var(--ink); background: rgba(233, 236, 242, 0.8); }
+/* the menu speaks the site's own naming: Greek above the real name */
+.menu a em {
+  display: block;
+  margin-bottom: 4px;
+  line-height: 11px;
+  font-style: normal;
+  font-size: var(--fs-label);
+  font-weight: var(--w-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.menu a:hover, .menu a:focus-visible { color: var(--ink); }
 
 /* ---------------------------------------------------------------- layout */
-main {
-  position: relative;
-  z-index: 10;
-}
+main { position: relative; z-index: 10; }
 
 section {
   position: relative;
-  padding: 120px 0 40px;
+  padding: var(--section-y) 0 var(--s6);
   scroll-margin-top: 96px;
 }
 .wrap {
-  width: min(1240px, calc(100% - 96px));
+  width: min(var(--maxw), 100% - 2 * var(--gutter));
   margin: 0 auto;
 }
 
-.eyebrow {
-  font-size: 9.5px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: rgba(233, 236, 242, 0.8);
+h2 a.title-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.14em;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+  display: inline-block;
+  will-change: transform;
 }
-h2 a.title-link { color: inherit; text-decoration: none; transition: color 180ms ease, text-decoration-color 180ms ease; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.14em; text-decoration-thickness: 1px; }
 h2 a.title-link:hover, h2 a.title-link:focus-visible { text-decoration-color: currentColor; }
+h2 a.title-link:active { transform: scale(0.985); }
 h2 {
-  margin: 10px 0 6px;
+  margin: var(--s2) 0 var(--s1);
   font-family: var(--serif);
   font-weight: 400;
   font-size: clamp(30px, 4vw, 54px);
   line-height: 1.02;
   letter-spacing: -0.015em;
+  text-shadow: var(--shadow-text);
 }
+h1 { text-shadow: var(--shadow-text); }
 .lede {
-  max-width: 62ch;
-  margin: 0 0 26px;
+  max-width: var(--measure);
+  margin: 0 0 var(--s5);
   color: var(--dim);
-  font-size: 13px;
-  line-height: 21px;
+  font-size: var(--fs-lede);
+  line-height: var(--lh-body);
+  overflow-wrap: break-word;
 }
 
 /* ---------------------------------------------------------------- hero */
 .hero {
   min-height: 100svh;
-  padding-top: 0;
   display: grid;
   align-items: end;
   padding: 0 0 56px;
 }
 .hero-name {
-  margin: 0 0 16px;
+  margin: 0 0 var(--s4);
   font-family: var(--serif);
   font-weight: 400;
   font-size: clamp(44px, 8.2vw, 116px);
@@ -166,30 +372,26 @@ h2 {
   letter-spacing: -0.03em;
   color: var(--ink);
 }
-.hero .sub {
-  color: #b7bec9;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 26px;
-  margin-top: 18px;
-  color: var(--dim);
-  font-size: 12px;
-  letter-spacing: 0.03em;
-}
-.hero .scroll-cue {
-  color: #aab2bf;
-  margin-top: 44px;
-  font-size: 9.5px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: rgba(233, 236, 242, 0.8);
+.hero-degree {
+  margin: 0 0 34px;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
+  max-width: 42ch;
 }
 
 /* ---------------------------------------------------------------- plates */
 .plate {
   position: relative;
-  border: 1px solid var(--hair);
-  background: linear-gradient(168deg, rgba(12, 15, 22, 0.72), rgba(4, 5, 9, 0.92));
+  border: 0;
+  background-clip: padding-box;
+  background-color: var(--conc-1);
+  background-image: var(--slab-scrim), var(--slab);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  box-shadow: var(--shadow-plate);
+  padding: 0;
 }
 .plate canvas {
   display: block;
@@ -197,94 +399,145 @@ h2 {
   height: auto;
   aspect-ratio: 1200 / 672;
   cursor: crosshair;
-  /* the drawing paints its own base; without this the slab shows through the canvas's
-     unpainted margin as a light rail down each edge */
-  background: #04060b;
+  /* the drawing paints its own base; without this the slab shows through the
+     canvas's unpainted margin as a light rail down each edge */
+  background: hsl(var(--h) 40% 4%);
+  /* skeleton handoff: the drawing fades up over the surface as one group with
+     its caption bar, rather than replacing it in a single step */
+  opacity: 0;
+  transition: opacity var(--dur-4) var(--ease-out);
+  border-bottom: 1px solid hsl(var(--h) 40% 2% / 0.5);
 }
+html.is-ready .plate canvas { opacity: 1; }
 .plate-bar {
   position: relative;
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  padding: 9px 14px;
-  border-top: 1px solid rgba(0, 0, 0, 0.55);
-  /* the same crop, the same tint, the same scrim as every other surface */
-  background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
-    url("assets/concrete-slab.jpg");
+  gap: var(--s4);
+  padding: 9px var(--inset);
+  /* no border: the caption sits on the same material as the plate */
+  border-top: 0;
+  background-image: var(--slab-scrim), var(--slab);
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
-  font-size: 9px;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-label);
+  font-weight: var(--w-label);
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
-  color: rgba(233, 236, 242, 0.8);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
-.plate-bar b { color: rgba(233, 236, 242, 0.95); font-weight: 500; }
-
+.plate-bar b { color: var(--ink); font-weight: var(--w-label); }
+.plate.space { background: transparent; background-image: none; box-shadow: none; }
+.plate.space canvas { background: transparent; cursor: grab; }
+.plate.space canvas:active { cursor: grabbing; }
 
 /* ---------------------------------------------------------------- readout */
 .readout {
-  margin-top: 14px;
+  margin-top: var(--s3);
   min-height: 96px;
-  padding: 16px 18px;
-  border: 1px solid var(--hair);
-  background: rgba(7, 9, 14, 0.72);
-  transition: border-color 200ms ease;
+  padding: var(--s4) var(--inset);
+  border: 0;
+  background-clip: padding-box;
+  background-color: var(--conc-1);
+  background-image: var(--slab-scrim), var(--slab);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  box-shadow: var(--shadow-card);
+  transition: background-color var(--dur-2) var(--ease-out);
 }
-.readout.is-live { border-color: rgba(233, 236, 242, 0.34); }
+.readout.is-live { background-color: var(--conc-2); }
 .readout h3 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s1);
   font-family: var(--serif);
   font-weight: 400;
   font-size: 20px;
   letter-spacing: -0.01em;
 }
 .readout p { margin: 0; max-width: 74ch; color: var(--dim); font-size: 12.5px; line-height: 20px; }
-.readout .idle { color: rgba(233, 236, 242, 0.8); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+.readout .idle { color: var(--ink-2); font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: var(--track-label); text-transform: uppercase; }
 .readout .mine {
   display: inline-block;
-  margin-top: 10px;
+  margin-top: var(--s2);
   padding: 4px 8px;
-  border: 1px solid var(--hair);
-  font-size: 9px;
+  border: 0;
+  background: hsl(var(--h) 30% 6% / 0.62);
+  font-size: var(--fs-label);
+  font-weight: var(--w-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(233, 236, 242, 0.8);
+  color: var(--ink-2);
 }
+.readout.is-empty { display: none; }
 
-/* ---------------------------------------------------------------- mentors */
+/* ---------------------------------------------------------------- referrals */
+#mentors { padding: 40px 0 56px; }
 .stands {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4);
 }
-.stand { position: relative; min-width: 0; }
-.stand canvas { display: block; width: 100%; height: auto; aspect-ratio: 360 / 414; cursor: pointer; }
-.stand-meta { padding: 12px 2px 0; min-width: 0; }
+.stand {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 22px 20px;
+  border: 0;
+  background-clip: padding-box;
+  background-color: var(--conc-1);
+  background-image: var(--slab-scrim), var(--slab);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  /* velocity tilt and the magnet are written to these by app.js */
+  transform:
+    translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0)
+    perspective(900px)
+    rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg))
+    scale(var(--press, 1));
+  transition: transform var(--dur-3) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+  will-change: transform;
+}
+.stand:hover { background-color: var(--conc-2); }
+.stand:active { --press: 0.992; }
+.stand-meta { min-width: 0; }
 .stand-meta h3 {
-  margin: 0;
+  margin: 0 0 8px;
   font-family: var(--serif);
   font-weight: 400;
   font-size: 18px;
+  /* the label leans further than the card it sits on */
+  transform: translate3d(var(--mag-label-x, 0px), var(--mag-label-y, 0px), 0);
+  transition: transform var(--dur-3) var(--ease-out);
 }
-.stand-meta .cred { margin: 4px 0 10px; color: var(--dim); font-size: 11px; line-height: 17px; overflow-wrap: break-word; }
-.quote {
-  min-height: 0;
-  font-size: 12px;
-  line-height: 19px;
-  color: rgba(233, 236, 242, 0.78);
-  font-style: italic;
+.stand-meta .cred {
+  margin: 0 0 var(--s4);
+  color: var(--dim);
+  font-size: var(--fs-small);
+  line-height: 17px;
   overflow-wrap: break-word;
 }
-.quote::before { content: "\201C"; }
+.quote {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--ink-2);
+  font-style: italic;
+  overflow-wrap: break-word;
+  /* the quotation mark hangs in the margin, outside the text it opens */
+  hanging-punctuation: first last;
+}
+.quote::before { content: "\201C"; display: inline; margin-left: -0.42em; }
 .quote::after { content: "\201D"; }
-.stand { cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
-.stand:hover { border-color: rgba(233, 236, 242, 0.42); background-color: rgba(233, 236, 242, 0.035); }
-.stand:active { transform: translateY(1px); }
-.stand:focus-visible { outline: 1px solid rgba(233, 236, 242, 0.6); outline-offset: 3px; }
-.stand:hover .quote { color: rgba(233, 236, 242, 0.92); }
 
+/* ---------------------------------------------------------------- letter */
 .letter {
   position: fixed;
   inset: 0;
@@ -292,36 +545,43 @@ h2 {
   display: grid;
   place-items: center;
   padding: 40px;
-  background: rgba(2, 3, 6, 0.86);
+  background: hsl(var(--h) 45% 2% / 0.86);
   backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  /* the scrim and the card fade as one group: one duration, one easing, so
+     the shadow never lags the surface it belongs to */
+  transition: opacity var(--dur-3) var(--ease-out), visibility 0s linear var(--dur-3);
 }
-.letter[hidden] { display: none; }
+.letter.is-open { opacity: 1; visibility: visible; transition: opacity var(--dur-3) var(--ease-out), visibility 0s; }
 .letter-card {
   width: min(760px, 100%);
-  max-height: min(78vh, 760px);
+  max-height: min(78dvh, 760px);
   overflow-y: auto;
   padding: 34px 36px 30px;
-  border: 1px solid var(--hair);
-  background: #070910;
+  border: 0;
+  background: hsl(var(--h) 24% 6%);
+  box-shadow: var(--shadow-plate);
   scrollbar-width: thin;
-  scrollbar-color: rgba(233, 236, 242, 0.3) transparent;
+  scrollbar-color: hsl(var(--h) 20% 70% / 0.3) transparent;
 }
 .letter-card h3 { margin: 0 0 2px; font-family: var(--serif); font-weight: 400; font-size: 26px; }
-.letter-card .role { margin: 0 0 18px; color: var(--dim); font-size: 11.5px; letter-spacing: 0.04em; }
-.letter-card p { margin: 0 0 14px; font-size: 13px; line-height: 22px; color: rgba(233, 236, 242, 0.86); }
-.letter-card .sig { margin-top: 18px; color: var(--dim); font-size: 11px; line-height: 17px; }
+.letter-card .role { margin: 0 0 var(--s4); color: var(--dim); font-size: 11.5px; letter-spacing: 0.04em; }
+.letter-card p { margin: 0 0 var(--s3); font-size: var(--fs-body); line-height: 22px; color: hsl(var(--h) 26% 88%); }
+.letter-card .sig { margin-top: var(--s4); color: var(--dim); font-size: var(--fs-small); line-height: 17px; }
 .letter-close {
   position: absolute;
   right: 26px;
   top: 22px;
-  border: 1px solid var(--hair);
-  background: rgba(8, 10, 16, 0.8);
+  border: 0;
+  background: hsl(var(--h) 30% 8% / 0.8);
   color: var(--ink);
-  font: 500 9px/1 var(--mono);
-  letter-spacing: 0.2em;
+  font: var(--w-label) var(--fs-label)/1 var(--mono);
+  letter-spacing: var(--track-label);
   text-transform: uppercase;
   padding: 8px 11px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- footer */
@@ -330,11 +590,20 @@ footer {
   position: relative;
   z-index: 10;
   padding: 90px 0 60px;
-  border-top: 1px solid var(--hair);
   margin-top: 60px;
+  border-top: 0;
+  background-color: var(--conc-1);
+  background-image: var(--slab-scrim), var(--slab);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  background-clip: padding-box;
+  /* the material rises out of the starfield rather than starting on a line:
+     eased stops, so there is no band where the fade begins */
+  -webkit-mask-image: linear-gradient(180deg, hsl(0 0% 0% / 0) 0px, hsl(0 0% 0% / 0.16) 15px, hsl(0 0% 0% / 0.5) 48px, hsl(0 0% 0% / 0.84) 81px, hsl(0 0% 0% / 1) 96px);
+  mask-image: linear-gradient(180deg, hsl(0 0% 0% / 0) 0px, hsl(0 0% 0% / 0.16) 15px, hsl(0 0% 0% / 0.5) 48px, hsl(0 0% 0% / 0.84) 81px, hsl(0 0% 0% / 1) 96px);
 }
-footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hair); }
-footer a:hover { border-color: var(--ink); }
+footer a { color: var(--ink); text-decoration: none; }
 .foot-row { display: grid; gap: 2px; width: 100%; }
 .foot-row a {
   display: flex;
@@ -342,9 +611,7 @@ footer a:hover { border-color: var(--ink); }
   justify-content: flex-start;
   gap: 7px;
   width: 100%;
-  padding: 11px 0;
-  border: 0;
-  border-bottom: 0;
+  padding: var(--s2) 0;
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: transparent;
@@ -352,176 +619,46 @@ footer a:hover { border-color: var(--ink); }
   text-decoration-thickness: 1px;
   font-size: 12px;
   letter-spacing: 0.04em;
-  transition: text-decoration-color 180ms ease;
+  white-space: nowrap;
+  transition: text-decoration-color var(--dur-2) var(--ease-out);
 }
 .foot-row a:hover, .foot-row a:focus-visible { text-decoration-color: currentColor; }
 .foot-row a::after { content: none; }
-@media (max-width: 900px) {
-  .foot-row a::after {
-    content: "";
-    flex: 0 0 auto;
-    width: 11px;
-    height: 11px;
-    background-color: rgba(154, 163, 178, 0.8);
-    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
-    transition: background-color 180ms ease;
-  }
-  .foot-row a:hover::after, .foot-row a:focus-visible::after { background-color: var(--ink); }
-}
-@media (prefers-reduced-motion: reduce) { .foot-row a { transition: none; } }
+.credit { margin-top: 34px; font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: 0.04em; color: var(--dim); }
 
-@media (max-width: 900px) {
-  .wrap { width: calc(100% - 40px); }
-  .stands { grid-template-columns: 1fr; }
-  section { padding: 84px 0 30px; }
-  .menu-btn { right: 16px; top: calc(14px + env(safe-area-inset-top, 0px)); }
-  .menu { right: 16px; top: 52px; width: min(268px, calc(100vw - 32px)); }
-  .stand { padding: 18px 16px 16px; }
-  .stand .cred { margin: 0 0 12px; line-height: 16px; }
-  .quote { line-height: 18px; }
-  .letter { padding: 16px; }
-  .letter-card { padding: 24px 20px; }
-}
-
-/* ------------------------------------------------------------- concrete */
-.results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 38px; }
-#slam-results { grid-template-columns: repeat(2, 1fr); gap: 34px; }
-.res { margin: 0; }
+/* ---------------------------------------------------------------- figures */
+.results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s6); }
+#slam-results { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; }
+.res { margin: 0; min-width: 0; }
 .res svg { display: block; width: 100%; height: auto; overflow: visible; }
-.plot-error { display: block; padding: 14px 0; font-family: "GT America", system-ui, sans-serif; font-size: 11px; line-height: 1.5; color: #ff8f8f; letter-spacing: 0.02em; }
 .res canvas { width: 100%; display: block; }
 #slam-results .res[data-plot="mesh"] { grid-column: 1 / -1; }
 #slam-results .res[data-plot="mesh"] canvas { max-width: 900px; margin: 0 auto; }
-.res figcaption { margin-top: 12px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(233, 236, 242, 0.8); }
-.res figcaption span { display: block; margin-top: 5px; letter-spacing: 0.04em; text-transform: none; color: rgba(233, 236, 242, 0.8); font-size: 10.5px; }
-@media (max-width: 760px) { .results, #slam-results { grid-template-columns: 1fr; gap: 30px; } }
-h2 a.title-link:active, .stand:active { transform: scale(0.985); }
-h2 a.title-link, .stand { transition: transform 90ms ease, text-decoration-color 180ms ease; }
-@media (prefers-reduced-motion: reduce) { h2 a.title-link, .stand { transition: none; } }
-.plate, .stand, .readout {
-  /* one material for the whole page: a single crop of the wall, one tint, one scrim.
-     The edge is a dark line rather than a light one, so the panel has no bright rim. */
-  /* no border at all: a 1px translucent edge let the slab and the caption bar paint under it and
-     read as a bright hairline down both sides. The material ends on the page, nothing under an edge. */
-  border: 0;
-  background-clip: padding-box;
-  background-color: #0b0c10;
-  background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
-    url("assets/concrete-slab.jpg");
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
-}
-.plate { padding: 0; }
-.plate.space { background: transparent; background-image: none; box-shadow: none; border-color: rgba(233, 236, 242, 0.14); }
-.plate.space canvas { background: transparent; cursor: grab; }
-.plate.space canvas:active { cursor: grabbing; }
-@media (max-width: 640px) { .plate.space canvas { aspect-ratio: 1 / 1; } }
-.plate canvas { border-bottom: 1px solid rgba(0, 0, 0, 0.5); }
-@media (max-width: 640px) { #aimc-canvas { aspect-ratio: 3 / 5; } }
-.readout { border-top: 0; background-clip: padding-box; }
-/* The compute bay readout takes the same slab as the referral cards, held lower because the
-   block carries a heading, a paragraph and the constraint box. The field is a joint-free stretch
-   of the same photograph; the formwork joint is cut from the same wall and set into the bottom
-   padding, so it never runs through a line of text however the block reflows.
-   Source and licence: assets/CREDITS.md */
-#hestia-read {
-  position: relative;
-  overflow: hidden;
-  background-color: #0b0c10;
-  background-image:
-    linear-gradient(180deg, rgba(9, 11, 15, 0.80), rgba(7, 9, 13, 0.86)),
-    url("assets/concrete-slab.jpg");
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-}
-#hestia-read .mine {
-  background: rgba(6, 8, 12, 0.62);
-  border-color: rgba(0, 0, 0, 0.55);
-}
-.eyebrow {
-  display: inline-block;
-  padding: 4px 9px 3px;
-  background: var(--conc-2);
-  border: 1px solid var(--conc-line);
-  color: var(--conc-3);
-}
-h2, h1 { text-shadow: 0 1px 24px rgba(0, 0, 0, 0.55); }
-footer {
-  scroll-margin-top: 96px;
-  /* the footer is the same material as everything else: one crop, one tint, one scrim, no seam where
-     it meets the starfield and no bright line at its top edge */
-  border-top: 0;
-  background-color: #0b0c10;
-  background-image:
-    linear-gradient(180deg, rgba(11, 14, 18, 0.80), rgba(9, 12, 16, 0.86)),
-    url("assets/concrete-slab.jpg");
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-clip: padding-box;
-  /* the material rises out of the starfield rather than starting on a line */
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 1) 96px);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 1) 96px);
-}
-.credit { margin-top: 34px; font-size: 10px; letter-spacing: 0.04em; color: rgba(154, 163, 178, 0.8); }
-
-@media (max-width: 640px) {
-  .hero { min-height: 100svh; padding: 0 0 44px; }
-  .hero-name { font-size: clamp(30px, 9.4vw, 44px); line-height: 1.02; }
-  .sub {
-  color: #b7bec9; gap: 4px; }
+.res figcaption { margin-top: 12px; font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.res figcaption span { display: block; margin-top: 5px; letter-spacing: 0.04em; text-transform: none; color: var(--dim); font-size: var(--fs-small); }
+/* urgency lives in the words, not in a red wash: the figure says what failed */
+.plot-error {
+  display: block;
+  padding: var(--s3) 0;
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  font-weight: var(--w-label);
+  line-height: 1.5;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.hero-degree {
-  margin: 0 0 34px;
-  font-size: 15px;
-  letter-spacing: 0.01em;
-  color: #b7bec9;
-  max-width: 42ch;
-}
-
-
-/* cards carry no figure and no caption: name, credentials, quote, the letter */
-#mentors { padding: 40px 0 56px; }
-.stand { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 0; }
-.stand h3 { margin: 0 0 8px; }
-.stand .cred { margin: 0 0 16px; }
-.stand .quote { margin: 0; flex: 0 0 auto; }
-
-
-.quote-src {
-  margin: 10px 0 0;
-  font-size: 10px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(154, 163, 178, 0.8);
-}
-
+/* ---------------------------------------------------------------- registers */
 /* the second register: a small Greek name above the real title */
 .epithet {
-  margin: 0 0 6px;
-  font-size: 11px;
-  letter-spacing: 0.24em;
+  margin: 0 0 var(--s1);
+  font-size: var(--fs-label);
+  font-weight: var(--w-label);
+  letter-spacing: var(--track-label-wide);
   text-transform: uppercase;
-  color: rgba(154, 163, 178, 0.9);
+  color: var(--dim);
+  white-space: nowrap;
 }
-.repo {
-  display: inline-block;
-  margin: 2px 0 18px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #b7bec9;
-  text-decoration: none;
-  border-bottom: 1px solid rgba(214, 210, 200, 0.28);
-  padding-bottom: 2px;
-}
-.repo:hover { color: var(--ink); border-bottom-color: rgba(233, 236, 242, 0.8); }
 
 /* content scrolls under a band, not under a floating pill */
 .topbar {
@@ -533,29 +670,6 @@ footer {
   background: none;
   border-bottom: 0;
 }
-@media (max-width: 640px) {
-  .topbar { height: 52px; }
-}
-
-/* starmap: the menu speaks the site's own naming, Greek above the real name */
-.menu a em {
-  display: block;
-  margin-bottom: 4px;
-  line-height: 11px;
-  font-style: normal;
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(233, 236, 242, 0.8);
-}
-.plate canvas.spin { cursor: grab; touch-action: none; }
-.plate canvas.spin:active { cursor: grabbing; }
-#slam-canvas { cursor: grab; touch-action: none; }
-#slam-canvas:active { cursor: grabbing; }
-
-.readout.is-empty { display: none; }
-
-.pending { margin: 10px 0 0; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(154,163,178,0.84); }
 
 /* the same chain-link glyph the footer uses, on every heading that is a link, mobile only */
 @media (max-width: 900px) {
@@ -565,28 +679,58 @@ footer {
     flex: 0 0 auto;
     width: 11px;
     height: 11px;
-    background-color: rgba(154, 163, 178, 0.8);
+    background-color: var(--dim);
     -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
-    transition: background-color 180ms ease;
+    transition: background-color var(--dur-2) var(--ease-out);
   }
   h2 a.title-link:hover::after, h2 a.title-link:focus-visible::after { background-color: var(--ink); }
-  @media (prefers-reduced-motion: reduce) { h2 a.title-link::after { transition: none; } }
+  .foot-row a::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 11px;
+    height: 11px;
+    background-color: var(--dim);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207%200l3-3a5%205%200%200%200-7-7l-1%201'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7%200l-3%203a5%205%200%200%200%207%207l1-1'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: background-color var(--dur-2) var(--ease-out);
+  }
+  .foot-row a:hover::after, .foot-row a:focus-visible::after { background-color: var(--ink); }
 }
 
-/* card surface: slightly aged exposed concrete, kept low so the quote stays the brightest thing on the card.
-   Source and licence for the texture are recorded in assets/CREDITS.md. */
-/* The referral cards are the same crop, the same tint and the same scrim as the compute bay and
-   every other surface: one continuous tone, nothing in the crop that reads as a seam.
-   Source and licence: assets/CREDITS.md */
-.stand {
-  background-color: #0b0c10;
-  /* the same scrim as the compute bay, blue held to the bay's reading: the card shows a warmer
-     stretch of the same crop, so the scrim carries the extra blue rather than the surface drifting */
-  background-image:
-    linear-gradient(180deg, rgba(9, 11, 16, 0.80), rgba(7, 9, 16, 0.86)),
-    url("assets/concrete-slab.jpg");
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
+/* ---------------------------------------------------------------- narrow */
+@media (max-width: 900px) {
+  :root { --gutter: 20px; --section-y: 84px; --s6: 30px; }
+  .stands { grid-template-columns: minmax(0, 1fr); }
+  .menu-btn { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .menu { top: 52px; width: min(268px, calc(100vw - 2 * var(--gutter))); }
+  .letter { padding: 16px; }
+  .letter-card { padding: 24px 20px; }
+  .plate-bar { letter-spacing: 0.14em; }
 }
+@media (max-width: 760px) {
+  .results, #slam-results { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+}
+@media (max-width: 640px) {
+  .hero { min-height: 100svh; padding: 0 0 44px; }
+  .hero-name { font-size: clamp(30px, 9.4vw, 44px); line-height: 1.02; }
+  .topbar { height: 52px; }
+  .plate.space canvas { aspect-ratio: 1 / 1; }
+  #aimc-canvas { aspect-ratio: 3 / 5; }
+}
+
+/* ---------------------------------------------------------------- reduced */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .stand { transform: none !important; }
+  .stand-meta h3 { transform: none !important; }
+}
+
+/* text selection is a highlight too, and it bleeds past the glyphs by nature */
+::selection { background: hsl(var(--h) 40% 78% / 0.26); color: var(--ink); }

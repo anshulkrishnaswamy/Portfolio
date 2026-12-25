@@ -1,6 +1,21 @@
 /* Sections drawn at the level the system was engineered.
    SLAM swarm: a spinnable voxel map with the lidar fan, the controller and the mesh. */
 
+/* Nothing animates off screen. A drawing that is not in view gives its frame
+   budget back, so every drawing that is in view keeps a full 60 fps instead of
+   sharing one budget across the whole page. */
+function whenVisible(el, start, stop) {
+  if (!('IntersectionObserver' in window)) { start(); return; }
+  let on = false;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting && !on) { on = true; start(); }
+      else if (!e.isIntersecting && on) { on = false; stop(); }
+    }
+  }, { rootMargin: '240px' });
+  io.observe(el);
+}
+
 const SLAM = {
   voxels: {
     t: 'The map',
@@ -756,13 +771,21 @@ if (seqEl && seqRead) {
   const STILL = 0.55;
   paint(STILL, window.innerWidth <= 640);
   addEventListener('resize', () => { if (reduce) paint(STILL, window.innerWidth <= 640); });
+  let running = false;
   const loop = (now) => {
     const mobile = window.innerWidth <= 640;
     const t = reduce ? STILL : ((now % CYCLE) / CYCLE);
     paint(t, mobile);
-    if (!reduce) raf = requestAnimationFrame(loop);
+    if (running) raf = requestAnimationFrame(loop);
   };
-  raf = requestAnimationFrame(loop);
+  const start = () => {
+    if (running || reduce) return;
+    running = true;
+    raf = requestAnimationFrame(loop);
+  };
+  const stop = () => { running = false; cancelAnimationFrame(raf); };
+  if (reduce) whenVisible(seqEl, () => paint(STILL, window.innerWidth <= 640), () => {});
+  else whenVisible(seqEl, start, stop);
   const regionOf = () => anchors.map((a) => ({ id: a.id, x: a.x - 18, y: a.y - 18, w: 36, h: 36 }));
   const pick = (ev) => {
     const rect = seqEl.getBoundingClientRect();
@@ -1516,8 +1539,8 @@ function flySkopos(canvas, out) {
     const gz = SITE.Z(gi, gj) || 0;
     const GP = P(ax, ay, gz);
     const sg = ctx.createRadialGradient(GP[0], GP[1], 1, GP[0], GP[1], Math.max(8, S * 2.6));
-    sg.addColorStop(0, 'rgba(0,0,0,0.42)');
-    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    sg.addColorStop(0, 'rgba(4,6,12,0.46)');
+    sg.addColorStop(1, 'rgba(4,6,12,0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
     ctx.ellipse(GP[0], GP[1], Math.max(8, S * 2.6), Math.max(4, S * 1.1), 0, 0, 7);
@@ -1590,20 +1613,27 @@ function flySkopos(canvas, out) {
     ctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
   }
 
+  let running = false;
   function loop(now) {
     const dt = last ? Math.min(50, now - last) : 16;
     last = now;
     mission = (mission + dt / 26000) % 1;
     propPhase += dt * 0.028;
     paint(now);
-    requestAnimationFrame(loop);
+    if (running) requestAnimationFrame(loop);
   }
 
   if (reduce) {
     requestAnimationFrame(() => paint(0));
     window.addEventListener('resize', () => paint(0));
+    whenVisible(canvas, () => paint(0), () => {});
   } else {
-    requestAnimationFrame(() => { paint(0); requestAnimationFrame(loop); });
+    whenVisible(canvas, () => {
+      if (running) return;
+      running = true;
+      paint(0);
+      requestAnimationFrame(loop);
+    }, () => { running = false; });
   }
 
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
@@ -1840,16 +1870,18 @@ function animateAimc(canvas, out) {
     ];
   }
 
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let running = false;
   function frame(now) {
-    if (!size()) { requestAnimationFrame(frame); return; }
+    if (!size()) { if (running) requestAnimationFrame(frame); return; }
     if (!t0) t0 = now;
-    const st = (now - t0) / 1000;
+    const st = still ? 1.2 : (now - t0) / 1000;
     try { draw(st); } catch (e) {
       ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ff6b6b'; ctx.font = mono(12); ctx.textAlign = 'left';
-      ctx.fillText('draw error: ' + e.message, 16, 26);
+      ctx.fillStyle = 'rgba(233,236,242,0.92)'; ctx.font = mono(12); ctx.textAlign = 'left';
+      ctx.fillText('This drawing could not be made on this device: ' + e.message, 16, 26);
     }
-    requestAnimationFrame(frame);
+    if (running) requestAnimationFrame(frame);
   }
 
   canvas.addEventListener('click', (e) => {
@@ -1862,7 +1894,12 @@ function animateAimc(canvas, out) {
     });
     if (best && bd < 130) out.show(AIMCX[best.id]);
   });
-  requestAnimationFrame(frame);
+  if (still) requestAnimationFrame(() => { size(); frame(performance.now()); });
+  else whenVisible(canvas, () => {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(frame);
+  }, () => { running = false; });
 }
 
 const aimcCanvasEl = document.getElementById('aimc-canvas');
@@ -2018,7 +2055,7 @@ const MESH = [
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sy = scale(spec.y, y0, y1, true);
     svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
-    const tickFont = { 'font-size': 8, fill: ink(0.80), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
+    const tickFont = { 'font-size': 9, fill: ink(0.80), 'font-family': '"GT America", system-ui, sans-serif', 'font-weight': 500, 'letter-spacing': '0.04em' };
     ticks(spec.y).forEach((t) => {
       const y = sy(t.v);
       svg.appendChild(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink(0.055), 'stroke-width': 1 }));
@@ -2210,7 +2247,7 @@ const MESH = [
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
     const sx = scale(spec.x, x0, x1, false), sy = scale(spec.y, y0, y1, true);
     svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
-    const tickFont = { 'font-size': 8, fill: ink(0.80), 'font-family': '"GT America", system-ui, sans-serif', 'letter-spacing': '0.04em' };
+    const tickFont = { 'font-size': 9, fill: ink(0.80), 'font-family': '"GT America", system-ui, sans-serif', 'font-weight': 500, 'letter-spacing': '0.04em' };
 
     ticks(spec.y).forEach((t) => {
       const y = sy(t.v);

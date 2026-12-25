@@ -49,98 +49,35 @@ function mulberry(seed) {
   };
 }
 
-/* ------------------------------------------------------------------ sky */
-(function sky() {
-  const c = document.getElementById('sky');
-  if (!c) return;
-  const ctx = c.getContext('2d');
-  let w = 0, h = 0, dpr = 1, stars = [];
+/* ------------------------------------------------------------------ loading */
+/* Skeleton handoff. The sky is a photograph: until it has decoded the field is a
+   flat tone, and the photograph is then revealed underneath it. Nothing swaps. */
+(function handoff() {
+  const html = document.documentElement;
+  let done = false;
+  const reveal = () => { if (done) return; done = true; html.classList.add('has-stars'); };
+  const star = new Image();
+  star.addEventListener('load', reveal, { once: true });
+  star.addEventListener('error', reveal, { once: true });
+  star.src = './assets/stars.jpg';
+  if (star.complete) reveal();
+  // a decode that never lands must not leave the field dark
+  setTimeout(reveal, 1200);
+})();
 
-  // James Webb palettes: the Pillars of Creation mapping (teal sulphur, gold
-  // hydrogen, rust dust), Carina's blue-white core, and the Crab's amber.
-  const CLOUDS = [
-    { x: 0.18, y: 0.30, r: 0.62, c: [28, 96, 92], a: 0.30 },
-    { x: 0.34, y: 0.42, r: 0.44, c: [186, 128, 52], a: 0.22 },
-    { x: 0.10, y: 0.62, r: 0.40, c: [124, 52, 40], a: 0.18 },
-    { x: 0.78, y: 0.22, r: 0.52, c: [92, 122, 186], a: 0.20 },
-    { x: 0.66, y: 0.74, r: 0.46, c: [150, 84, 58], a: 0.14 },
-    { x: 0.92, y: 0.58, r: 0.34, c: [58, 96, 132], a: 0.16 },
-  ];
-
-  function seed() {
-    stars = [];
-    const n = Math.round((w * h) / 5200);
-    for (let i = 0; i < n; i++) {
-      const big = Math.random() < 0.035;
-      stars.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: big ? 1.5 + Math.random() * 1.1 : 0.4 + Math.random() * 0.7,
-        a: big ? 0.75 : 0.18 + Math.random() * 0.5,
-        tint: Math.random() < 0.2 ? [255, 226, 196] : Math.random() < 0.4 ? [206, 222, 255] : [236, 240, 248],
-        glint: Math.random() < 0.06,
-      });
-    }
-  }
-
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#04050a';
-    ctx.fillRect(0, 0, w, h);
-
-    const par = Math.min(1, window.scrollY / (h * 3));
-    for (const cl of CLOUDS) {
-      const cx = cl.x * w, cy = (cl.y - par * 0.05) * h, r = cl.r * Math.min(w, h) * 1.5;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, `rgba(${cl.c[0]},${cl.c[1]},${cl.c[2]},${cl.a})`);
-      g.addColorStop(0.45, `rgba(${cl.c[0]},${cl.c[1]},${cl.c[2]},${cl.a * 0.34})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    // dust lanes: a few dark bands so the colour has structure, not a wash
-    ctx.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 5; i++) {
-      const y = h * (0.18 + i * 0.17) - par * h * 0.04 * (i + 1);
-      const g = ctx.createLinearGradient(0, y - 60, 0, y + 60);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(0.5, 'rgba(0,0,0,0.30)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, y - 60, w, 120);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-
-    for (const s of stars) {
-      const y = s.y - par * 14;
-      ctx.fillStyle = `rgba(${s.tint[0]},${s.tint[1]},${s.tint[2]},${s.a})`;
-      ctx.beginPath();
-      ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-      if (s.glint) {
-        ctx.strokeStyle = `rgba(${s.tint[0]},${s.tint[1]},${s.tint[2]},${s.a * 0.5})`;
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(s.x - 6, y); ctx.lineTo(s.x + 6, y);
-        ctx.moveTo(s.x, y - 6); ctx.lineTo(s.x, y + 6);
-        ctx.stroke();
-      }
-    }
-  }
-
-  function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    w = window.innerWidth;
-    h = window.innerHeight;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
-    seed();
-    draw();
-  }
-  window.addEventListener('resize', resize);
-  window.addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true });
-  resize();
+/* The drawings fade up as one group with the surfaces they sit on once the
+   document and its fonts are in: the canvas never pops in over a bare slab. */
+(function ready() {
+  const html = document.documentElement;
+  let done = false;
+  const mark = () => {
+    if (done) return;
+    done = true;
+    requestAnimationFrame(() => html.classList.add('is-ready'));
+  };
+  if (document.readyState === 'complete') mark();
+  else addEventListener('load', mark, { once: true });
+  setTimeout(mark, 3000);
 })();
 
 /* ------------------------------------------------------------------ plates */
@@ -165,9 +102,9 @@ function plate(canvas, variants, onPick) {
     try {
       v.draw(ctx, v.W, v.H);
     } catch (err) {
-      ctx.fillStyle = '#ff6b6b';
-      ctx.font = '13px monospace';
-      ctx.fillText('draw error: ' + err.message, 16, 26);
+      ctx.fillStyle = INK;
+      ctx.font = '500 13px "GT America", system-ui, sans-serif';
+      ctx.fillText('This drawing could not be made on this device: ' + err.message, 16, 26);
     }
   }
 
@@ -419,121 +356,6 @@ const LETTERS = {
   },
 };
 
-/* a faceless figure: hood, shoulders, a light cone, scanlines. No invented face. */
-function drawStand(canvas, i, phase) {
-  const ctx = canvas.getContext('2d');
-  // Fixed drawing space, scaled by CSS (same reason as plate(): no pre-layout measuring).
-  const W = 360;
-  const H = 414;
-  if (canvas.width !== 720) {
-    canvas.width = 720;
-    canvas.height = 828;
-  }
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-
-  const cx = W / 2;
-  const baseY = H * 0.92;
-
-  // plinth
-  ctx.strokeStyle = hair(0.26);
-  ctx.fillStyle = 'rgba(233,236,242,0.04)';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY, W * 0.30, H * 0.035, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // The form: a faceless concrete block on a cast plinth. No cloak, no face, no hood.
-  const rnd = mulberry(i * 97 + 13);
-  const slabW = W * 0.66, slabH = H * 0.052, slabY = baseY - slabH;
-  const bodyW = W * 0.40, headW = W * 0.21;
-  const shoulderY = H * 0.44, headTop = H * 0.235, headBot = shoulderY + H * 0.03;
-
-  // plinth: cast slab, front face + top edge
-  const pg = ctx.createLinearGradient(0, slabY, 0, slabY + slabH);
-  pg.addColorStop(0, 'rgba(196,192,182,0.20)');
-  pg.addColorStop(1, 'rgba(120,118,112,0.10)');
-  ctx.fillStyle = pg;
-  ctx.fillRect(cx - slabW / 2, slabY, slabW, slabH);
-  ctx.strokeStyle = 'rgba(214,210,200,0.30)';
-  ctx.strokeRect(cx - slabW / 2 + 0.5, slabY + 0.5, slabW - 1, slabH - 1);
-  ctx.fillStyle = 'rgba(222,218,208,0.16)';
-  ctx.fillRect(cx - slabW / 2, slabY - 3, slabW, 3);
-
-  // the block itself: shoulders and head as one faceless mass
-  const bodyGrad = ctx.createLinearGradient(cx - bodyW / 2, headTop, cx + bodyW / 2, slabY);
-  bodyGrad.addColorStop(0, 'rgba(196,192,182,0.66)');
-  bodyGrad.addColorStop(0.45, 'rgba(140,137,129,0.52)');
-  bodyGrad.addColorStop(1, 'rgba(74,72,68,0.44)');
-  ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = 'rgba(226,222,212,0.55)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(cx - headW / 2, headBot);
-  ctx.lineTo(cx - headW / 2, headTop + headW * 0.30);
-  ctx.quadraticCurveTo(cx - headW / 2, headTop, cx - headW * 0.18, headTop);
-  ctx.lineTo(cx + headW * 0.18, headTop);
-  ctx.quadraticCurveTo(cx + headW / 2, headTop, cx + headW / 2, headTop + headW * 0.30);
-  ctx.lineTo(cx + headW / 2, headBot);
-  ctx.lineTo(cx + bodyW / 2, shoulderY + H * 0.02);
-  ctx.lineTo(cx + bodyW / 2, slabY);
-  ctx.lineTo(cx - bodyW / 2, slabY);
-  ctx.lineTo(cx - bodyW / 2, shoulderY + H * 0.02);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // aggregate: deterministic speckle so the stone reads as concrete, not as glass
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
-  ctx.clip();
-  for (let d = 0; d < 340; d++) {
-    const x = cx - bodyW / 2 + rnd() * bodyW;
-    const y = headTop + rnd() * (slabY - headTop);
-    const r = 0.4 + rnd() * 1.5;
-    const a = 0.03 + rnd() * 0.10;
-    ctx.fillStyle = rnd() > 0.45 ? `rgba(226,222,212,${a})` : `rgba(20,20,20,${a * 1.4})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // shuttering lines: the marks of the formwork
-  for (let k = 1; k < 7; k++) {
-    const y = headTop + ((slabY - headTop) / 7) * k;
-    ctx.strokeStyle = 'rgba(226,222,212,0.05)';
-    ctx.beginPath();
-    ctx.moveTo(cx - bodyW / 2, y);
-    ctx.lineTo(cx + bodyW / 2, y);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // a slow light travelling across the stone, so it is alive without moving
-  const sweep = ((phase * 0.10 + i * 0.33) % 1);
-  const sxp = cx - bodyW / 2 + sweep * bodyW;
-  const sg = ctx.createLinearGradient(sxp - 40, 0, sxp + 40, 0);
-  sg.addColorStop(0, 'rgba(226,222,212,0)');
-  sg.addColorStop(0.5, 'rgba(226,222,212,0.10)');
-  sg.addColorStop(1, 'rgba(226,222,212,0)');
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
-  ctx.clip();
-  ctx.fillStyle = sg;
-  ctx.fillRect(cx - bodyW / 2, headTop, bodyW, slabY - headTop);
-  ctx.restore();
-
-  // the edge the light falls on
-  ctx.strokeStyle = 'rgba(236,232,222,0.34)';
-  ctx.beginPath();
-  ctx.moveTo(cx - bodyW / 2, slabY);
-  ctx.lineTo(cx - bodyW / 2, shoulderY + H * 0.02);
-  ctx.lineTo(cx - headW / 2, headBot);
-  ctx.lineTo(cx - headW / 2, headTop + headW * 0.30);
-  ctx.stroke();
-}
-
 /* ------------------------------------------------------------------ wiring */
 function readout(el) {
   return {
@@ -580,25 +402,20 @@ if (false) plate(
 
 aimcOut.idle();
 
-/* stands */
-let phase = 0;
-const standCanvases = [...document.querySelectorAll('.stand canvas')];
-const quoteEls = [...document.querySelectorAll('.stand .quote')];
-
-function paintStands() {
-  standCanvases.forEach((c, i) => drawStand(c, i, phase));
-  phase += 0.02;
-  requestAnimationFrame(paintStands);
-}
-requestAnimationFrame(paintStands);
-
 /* one static excerpt per person: no rotation, no swap, nothing to reflow.
    The excerpt block is measured once and the tallest height is reserved on
    all three cards, so the row cannot move at any width. */
+const quoteEls = [...document.querySelectorAll('.stand .quote')];
 quoteEls.forEach((el, i) => { el.textContent = MENTORS[i].excerpt; });
 const credEls = [...document.querySelectorAll('.stand .cred')];
 let quoteResizeT = 0;
 function reserveQuoteHeight() {
+  /* the reserve exists to line the cards up side by side; once they stack there
+     is nothing to line up, so the space goes back to the text */
+  if (window.innerWidth <= 900) {
+    [credEls, quoteEls].forEach((group) => group.forEach((el) => { el.style.minHeight = '0px'; }));
+    return;
+  }
   [credEls, quoteEls].forEach((group) => {
     group.forEach((el) => { el.style.minHeight = '0px'; });
     const tallest = group.reduce((m, el) => Math.max(m, el.offsetHeight), 0);
@@ -612,50 +429,127 @@ addEventListener('resize', () => {
   quoteResizeT = setTimeout(reserveQuoteHeight, 120);
 });
 
-/* letter modal */
+/* letter modal: the scrim and the card fade as one group, and focus goes in and
+   comes back out, so the overlay is never a keyboard dead end */
 const modal = document.getElementById('letter');
 const modalBody = modal.querySelector('.letter-card');
+const modalClose = document.getElementById('letter-close');
 const standLetter = { 0: 'srikar', 1: 'arjun', 2: 'srini' };
+let letterReturn = null;
+
+function letterOpen(i, from) {
+  const L = LETTERS[standLetter[i]];
+  modalBody.innerHTML = `<h3>${L.name}</h3><p class="role">${L.role}</p>${L.paras
+    .map((p) => `<p>${p}</p>`)
+    .join('')}<p class="sig">${L.sig}</p>`;
+  letterReturn = from || document.activeElement;
+  modal.inert = false;
+  modal.classList.add('is-open');
+  modalBody.scrollTop = 0;
+  modalClose.focus();
+}
+
+function letterClose() {
+  if (!modal.classList.contains('is-open')) return;
+  modal.classList.remove('is-open');
+  const back = letterReturn;
+  letterReturn = null;
+  modal.inert = true;
+  if (back && back.focus) back.focus();
+}
+
 document.querySelectorAll('.stand').forEach((card, i) => {
-  const open = () => {
-    const L = LETTERS[standLetter[i]];
-    modalBody.innerHTML = `<h3>${L.name}</h3><p class="role">${L.role}</p>${L.paras
-      .map((p) => `<p>${p}</p>`)
-      .join('')}<p class="sig">${L.sig}</p>`;
-    modal.hidden = false;
-  };
-  card.addEventListener('click', open);
+  card.addEventListener('click', () => letterOpen(i, card));
   card.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); letterOpen(i, card); }
   });
 });
-document.getElementById('letter-close').addEventListener('click', () => { modal.hidden = true; });
-modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.hidden = true; });
+modalClose.addEventListener('click', letterClose);
+modal.addEventListener('click', (e) => { if (e.target === modal) letterClose(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') letterClose(); });
 
 /* menu */
 const menu = document.getElementById('menu');
 const menuBtn = document.getElementById('menu-btn');
+const menuPill = menu.querySelector('.menu-pill');
+const menuItems = [...menu.querySelectorAll('a')];
+
+/* origin aware: the panel grows out of the icon that opened it */
+function menuOrigin() {
+  const b = menuBtn.getBoundingClientRect();
+  menu.style.setProperty('--menu-ox', Math.round(b.left + b.width / 2 - menu.offsetLeft) + 'px');
+  menu.style.setProperty('--menu-oy', Math.round(b.top + b.height / 2 - menu.offsetTop) + 'px');
+}
+
+function menuOpen() {
+  menuOrigin();
+  menu.inert = false;
+  menu.classList.add('is-open');
+  menuBtn.setAttribute('aria-expanded', 'true');
+}
 
 function menuClose(refocus) {
-  if (menu.hidden) return;
-  menu.hidden = true;
+  if (!menu.classList.contains('is-open')) return;
+  menu.classList.remove('is-open');
+  menuBtn.setAttribute('aria-expanded', 'false');
+  menu.inert = true;
+  menuPill.classList.remove('is-on');
+  menuPill.dataset.top = '';
+  menuPill.dataset.h = '';
   if (refocus) menuBtn.focus();
 }
 
+/* tap pill glide: the leading edge reaches the new item first and the trailing
+   edge catches up once the front has landed */
+let pillTimer = 0;
+function pillTo(item) {
+  if (!item) { menuPill.classList.remove('is-on'); return; }
+  const top = item.offsetTop;
+  const h = item.offsetHeight;
+  if (!menuPill.classList.contains('is-on')) {
+    menuPill.style.transition = 'opacity 180ms ease';
+    menuPill.style.top = top + 'px';
+    menuPill.style.height = h + 'px';
+    menuPill.dataset.top = top;
+    menuPill.dataset.h = h;
+    menuPill.classList.add('is-on');
+    return;
+  }
+  const prevTop = Number(menuPill.dataset.top || top);
+  const prevH = Number(menuPill.dataset.h || h);
+  menuPill.dataset.top = top;
+  menuPill.dataset.h = h;
+  if (prevTop === top && prevH === h) return;
+  clearTimeout(pillTimer);
+  const from = Math.min(prevTop, top);
+  const to = Math.max(prevTop + prevH, top + h);
+  menuPill.style.transition = 'top 110ms cubic-bezier(0.22,0.61,0.36,1), height 110ms cubic-bezier(0.22,0.61,0.36,1), opacity 180ms ease';
+  menuPill.style.top = from + 'px';
+  menuPill.style.height = (to - from) + 'px';
+  pillTimer = setTimeout(() => {
+    menuPill.style.transition = 'top 240ms cubic-bezier(0.22,0.61,0.36,1), height 240ms cubic-bezier(0.22,0.61,0.36,1), opacity 180ms ease';
+    menuPill.style.top = top + 'px';
+    menuPill.style.height = h + 'px';
+  }, 110);
+}
+
+menuItems.forEach((a) => {
+  a.addEventListener('pointerenter', () => pillTo(a));
+  a.addEventListener('focus', () => pillTo(a));
+});
+menu.addEventListener('pointerleave', () => pillTo(null));
+
 menuBtn.addEventListener('click', () => {
-  if (menu.hidden) menu.hidden = false;
-  else menuClose(false);
+  if (menu.classList.contains('is-open')) menuClose(false);
+  else menuOpen();
 });
 
-menu.querySelectorAll('a').forEach((a) =>
-  a.addEventListener('click', () => { menuClose(false); }),
-);
+menuItems.forEach((a) => a.addEventListener('click', () => menuClose(false)));
 
 /* A press anywhere outside the panel closes it. The press is not intercepted, so it still does
    whatever it would have done: the dismissal costs nothing and never needs a second press. */
 document.addEventListener('pointerdown', (e) => {
-  if (menu.hidden) return;
+  if (!menu.classList.contains('is-open')) return;
   if (menu.contains(e.target) || menuBtn.contains(e.target)) return;
   menuClose(false);
 }, { passive: true });
@@ -666,23 +560,95 @@ document.addEventListener('pointerdown', (e) => {
 let menuLastY = window.scrollY;
 window.addEventListener('scroll', () => {
   const y = window.scrollY;
-  if (menu.hidden) { menuLastY = y; return; }
+  if (!menu.classList.contains('is-open')) { menuLastY = y; return; }
   if (y !== menuLastY) { menuLastY = y; menuClose(false); }
 }, { passive: true });
 window.addEventListener('wheel', (e) => {
-  if (menu.hidden || menu.contains(e.target)) return;
+  if (!menu.classList.contains('is-open') || menu.contains(e.target)) return;
   menuClose(false);
 }, { passive: true });
 window.addEventListener('touchmove', (e) => {
-  if (menu.hidden || menu.contains(e.target)) return;
+  if (!menu.classList.contains('is-open') || menu.contains(e.target)) return;
   menuClose(false);
 }, { passive: true });
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); menuClose(true); }
+  if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); menuClose(true); }
 });
 
 /* background is a single fixed image; nothing moves with scroll */
+
+/* Magnetic: the target leans toward the cursor, and the label leans further than
+   the surface it sits on. Fine pointers only, and never under reduced motion. */
+(function magnet() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const targets = [
+    { el: menuBtn, label: menuBtn.querySelector('i'), k: 6, lk: 11 },
+    ...[...document.querySelectorAll('.stand')].map((el) => ({ el, label: el.querySelector('h3'), k: 5, lk: 10 })),
+  ];
+  targets.forEach(({ el, label, k, lk }) => {
+    let raf = 0, cx = 0, cy = 0, lx = 0, ly = 0;
+    const apply = () => {
+      raf = 0;
+      el.style.setProperty('--mag-x', cx.toFixed(2) + 'px');
+      el.style.setProperty('--mag-y', cy.toFixed(2) + 'px');
+      if (label) {
+        label.style.setProperty('--mag-label-x', lx.toFixed(2) + 'px');
+        label.style.setProperty('--mag-label-y', ly.toFixed(2) + 'px');
+      }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      const ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      cx = nx * k; cy = ny * k; lx = nx * lk; ly = ny * lk;
+      queue();
+    }, { passive: true });
+    const reset = () => { cx = 0; cy = 0; lx = 0; ly = 0; queue(); };
+    el.addEventListener('pointerleave', reset, { passive: true });
+    el.addEventListener('blur', reset);
+  });
+})();
+
+/* Velocity tilt: the card swings with how fast the pointer is actually moving,
+   not with where it happens to be, and settles back to flat when it stops. */
+(function tilt() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  document.querySelectorAll('.stand').forEach((card) => {
+    let last = null, raf = 0, vx = 0, vy = 0;
+    const settle = () => {
+      vx *= 0.86; vy *= 0.86;
+      if (Math.abs(vx) < 0.02 && Math.abs(vy) < 0.02) {
+        card.style.setProperty('--tilt-x', '0deg');
+        card.style.setProperty('--tilt-y', '0deg');
+        raf = 0;
+        return;
+      }
+      const tx = Math.max(-1.6, Math.min(1.6, -vy));
+      const ty = Math.max(-1.6, Math.min(1.6, vx));
+      card.style.setProperty('--tilt-x', tx.toFixed(2) + 'deg');
+      card.style.setProperty('--tilt-y', ty.toFixed(2) + 'deg');
+      raf = requestAnimationFrame(settle);
+    };
+    card.addEventListener('pointermove', (e) => {
+      const now = performance.now();
+      if (last) {
+        const dt = Math.max(8, now - last.t);
+        vx = ((e.clientX - last.x) / dt) * 30;
+        vy = ((e.clientY - last.y) / dt) * 30;
+      }
+      last = { x: e.clientX, y: e.clientY, t: now };
+      if (!raf) raf = requestAnimationFrame(settle);
+    }, { passive: true });
+    card.addEventListener('pointerleave', () => {
+      last = null; vx = 0; vy = 0;
+      if (!raf) raf = requestAnimationFrame(settle);
+    }, { passive: true });
+  });
+})();
 
 /* Tactile feedback where the platform exposes it. iOS Safari does not give a
    web page the Vibration API at all, so there the press is carried by scale. */

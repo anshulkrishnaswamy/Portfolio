@@ -1,49 +1,51 @@
 # portfolio
 
-A 3-D world of the projects on my CV: the battery lab at Pravaig, the CC
-companion robot at Machani Robotics, a SLAM survey drone, the memristor board
-from my research at RV University, and the schools before them.
+The work on my CV, drawn: the memristor crossbar from my research at RV University,
+the 600 V pack and the CFRP tank from the battery and launch work, the companion
+robot at Machani Robotics, and the single-aircraft SLAM survey.
 
-It opens on a card, not on a street. Click the card and it drops you at one of
-the seven worlds at random. Drag to look around, tap a ring to open what is
-there.
+It opens on a card, not on a menu: name and degree on an empty screen, and the
+sections begin after the first scroll.
 
-- Static build. `index.html`, `main.js`, `main.css`, the fonts in `assets/`, the
-  share card `og.png` and the icons. No server, no tracking.
-- Everything factual on the page comes from my CV and my project notes. The
-  models are stylised, not CAD.
+- Static build. `index.html`, `style.css`, `app.js`, `sections.js`, the fonts and
+  the two photographs in `assets/`, the share card `og.png` and the icons. No
+  server, no tracking, no framework.
+- Everything factual on the page comes from my CV and my project notes. Drawings
+  are stylised, not CAD, and any figure shaped from physics rather than from a
+  logged run is labelled as a mock-up or as representative on its own caption bar.
 - Contact: anshulkrishnaswamy100@gmail.com
 
 Served with GitHub Pages.
 
+## How it is built
+
+`style.css` holds the design system in one `:root` block: the hue, the colour
+ramp, the one concrete material (`--slab`, `--slab-scrim`), the type scale, the
+space scale, the durations and easings, the shadows and the focus ring. Nothing
+below that block invents a colour, a duration or a shadow of its own, so a change
+lands on the whole page at once. If a value is needed twice, it becomes a token.
+
+`sections.js` draws the plates and the plots on canvas and in SVG; `app.js` owns
+the page shell (menu, letter overlay, referrals, the loading handoff).
+
+Two rules the code keeps:
+
+- The background is one fixed photograph. Nothing is parallaxed against scroll.
+- No animation runs off screen: each drawing starts when it is in view and gives
+  its frame budget back when it leaves.
+
 ## Rebuilding
 
-`main.js` and `main.css` come from the site build. Copy them in, then:
+1. Edit `style.css`, `app.js` or `sections.js` in place.
+2. Run `./bump-cache.sh`. It rewrites the `?v=` content-hash tokens on the
+   stylesheet and both scripts in `index.html`, so GitHub Pages cannot serve the
+   previous build from cache for ten minutes after a push. Commit `index.html`
+   with them.
+3. `python3 og/build-og.py` redraws `og.png` (1200x630) from the design rather
+   than a screenshot, using the site's own Aime and GT America, converted from
+   the `assets/` woff2 files on the first run (needs `fonttools` and `brotli`).
+   The meta tags point at `og-<hash>.png`; copy the new `og.png` to that name and
+   update the tags.
 
-1. Rewrite the font and image URLs in `main.css` from the build host's absolute
-   `.../assets/<name>` form to `./assets/<name>`, and download any file in
-   `assets/` that is not there yet.
-2. Regenerate the page:
-
-       node build-index.mjs --v=<stamp>
-
-   That writes `index.html` from `../site/src/content/site.json` plus the
-   station and hotspot data in `../site/src/world/data.ts` and the two letters in
-   `letters.ts`. It produces the head (title, description, canonical, the
-   `og:` and `twitter:` tags, the icons), the hidden semantic document that
-   carries the same facts for crawlers and screen readers, and the `?v=` stamp on
-   the stylesheet and script so a reload cannot serve the previous build from
-   cache.
-
-Do not copy the build's own `index.html` over this one. It is the file host's
-viewer harness: it patches `window.fetch` and expects its own asset manifest, and
-on a plain static host it renders a blank white page.
-
-## Share card and icons
-
-    python3 og/build-og.py
-
-Draws `og.png` (1200x630) from the design rather than a screenshot, using the
-site's own Aime and GT America, converted from the `assets/` woff2 files on the
-first run. The icons are the hairline ring and glint, in `favicon.svg`,
-`favicon-32.png`, `apple-touch-icon.png` and `icon-512.png`.
+The icons are the hairline ring and glint, in `favicon.svg`, `favicon-32.png`,
+`apple-touch-icon.png` and `icon-512.png`.
