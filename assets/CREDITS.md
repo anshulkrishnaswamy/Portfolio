@@ -37,3 +37,38 @@ One material for the whole page: the same wall, one crop, one tint, on every sur
   blemish, normalised to one mean and cooled with one set of channel values. Every panel, readout,
   caption bar and referral card uses this single crop at one scrim, so there is no seam, joint,
   stripe or tone step anywhere on the page.
+
+## assets/hero-rocket.jpg, hero-sun.jpg, hero-earth.jpg
+
+The photograph under the hero's black surface. One of the three is served at a time
+(`?skin=rocket|sun|earth`, default `earth`); the surface, the brush and the cost are
+identical whichever is chosen, so the swap is a one-line change.
+
+- `hero-earth.jpg` (in use): "The Earth seen from Apollo 17", the Blue Marble frame.
+  - Source: Wikimedia Commons, https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg
+  - Author: NASA / Apollo 17 crew (Harrison Schmitt, Ron Evans, Eugene Cernan)
+  - Licence: public domain (NASA image, work of the U.S. federal government)
+  - Changes: 1920 px copy, centre crop to 1600 x 1000, colour 1.0, brightness 0.95,
+    contrast 1.06, JPEG q84. Displayed at a quarter of its brightness under a scrim.
+- `hero-sun.jpg`: "The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics
+  Observatory, 19 August 2010".
+  - Source: https://commons.wikimedia.org/wiki/File:The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg
+  - Author: NASA / Goddard Space Flight Center / Solar Dynamics Observatory (AIA, 304 A)
+  - Licence: public domain
+  - Changes: centre crop to 1600 x 1000, saturation 0.86, brightness 0.90, contrast 1.05.
+- `hero-rocket.jpg`: "Apollo 11 Saturn V lifting off on July 16, 1969".
+  - Source: https://commons.wikimedia.org/wiki/File:Apollo_11_Saturn_V_lifting_off_on_July_16,_1969.jpg
+  - Author: NASA
+  - Licence: public domain
+  - Changes: greyscale with a cool tint, crop to 1600 x 1000, brightness 0.92.
+
+## assets/stix-math.woff2, stix-text.woff2, stix-text-italic.woff2
+
+STIX Two Math, STIX Two Text and STIX Two Text Italic, subset to the glyphs the
+equations and the inline symbols use.
+
+- Source: Fontsource, https://fontsource.org/fonts/stix-two-math and /stix-two-text,
+  built from the STIX project (https://www.stixfonts.org/)
+- Licence: SIL Open Font License 1.1, https://scripts.sil.org/OFL
+- Changes: subset with `pyftsubset` to Latin, Greek, mathematical operators and the
+  arrows and symbols actually used; WOFF2; the math face is 15.5 KB.

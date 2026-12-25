@@ -7,9 +7,9 @@ robot at Machani Robotics, and the single-aircraft SLAM survey.
 It opens on a card, not on a menu: name and degree on an empty screen, and the
 sections begin after the first scroll.
 
-- Static build. `index.html`, `style.css`, `app.js`, `sections.js`, the fonts and
-  the two photographs in `assets/`, the share card `og.png` and the icons. No
-  server, no tracking, no framework.
+- Static build. `index.html`, `style.css`, `app.js`, `sections.js`, `dust.js`, the
+  fonts and the photographs in `assets/`, the share card `og.png` and the icons.
+  No server, no tracking, no framework.
 - Everything factual on the page comes from my CV and my project notes. Drawings
   are stylised, not CAD, and any figure shaped from physics rather than from a
   logged run is labelled as a mock-up or as representative on its own caption bar.
@@ -26,7 +26,17 @@ below that block invents a colour, a duration or a shadow of its own, so a chang
 lands on the whole page at once. If a value is needed twice, it becomes a token.
 
 `sections.js` draws the plates and the plots on canvas and in SVG; `app.js` owns
-the page shell (menu, letter overlay, referrals, the loading handoff).
+the page shell (menu, letter overlay, referrals, the loading handoff) and the
+hero's black surface; `dust.js` is the particle field the project titles and the
+footer links gather into shape.
+
+The hero is a real photograph held under a polished black surface and revealed
+only where the pointer has been. The surface is a mask, not a gradient: each
+pointer sample lays a soft dab into an off-screen mask at a third of the canvas
+resolution, and the mask closes slowly, so the trail keeps its edge and its
+falloff. It is pointer-driven and never scroll-driven. The photograph is a swap
+(`?skin=earth|sun|rocket`, default earth) so the concealed frame can change
+without touching the surface.
 
 Two rules the code keeps:
 

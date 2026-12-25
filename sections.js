@@ -1,6 +1,72 @@
 /* Sections drawn at the level the system was engineered.
    SLAM swarm: a spinnable voxel map with the lidar fan, the controller and the mesh. */
 
+/* Engraved plates. A technical drawing printed from a plate has tonal depth
+   inside its masses: the light falls across a filled shape, the bottom of it
+   sits in its own shadow, and a fine line texture runs through the large
+   fields. A flat fill reads as a vector schematic; this is what makes it read
+   as a plate. Small marks are left crisp, which is also what the engraver did:
+   hatching belongs to the masses, never to the lettering. */
+(() => {
+  const P = CanvasRenderingContext2D.prototype;
+  const fillRect = P.fillRect;
+  const flat = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/;
+  const ramps = new Map();
+  const hatches = new WeakMap();
+
+  function hatchFor(ctx) {
+    let pat = hatches.get(ctx);
+    if (pat) return pat;
+    const tile = document.createElement('canvas');
+    tile.width = 6; tile.height = 6;
+    const t = tile.getContext('2d');
+    t.strokeStyle = 'rgba(233,236,242,0.16)';
+    t.lineWidth = 0.7;
+    t.beginPath();
+    t.moveTo(-1, 7); t.lineTo(7, -1);
+    t.stroke();
+    pat = ctx.createPattern(tile, 'repeat');
+    hatches.set(ctx, pat);
+    return pat;
+  }
+
+  P.fillRect = function (x, y, w, h) {
+    this.__lastFill = [x, y, w, h];
+    if (w >= 26 && h >= 14) {
+      const m = flat.exec(this.fillStyle);
+      if (m) {
+        const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+        if (a > 0.05 && a < 0.995) {
+          const r = +m[1], g = +m[2], b = +m[3];
+          const key = Math.round(x) + ',' + Math.round(y) + ',' + Math.round(w) + ',' + Math.round(h) + ',' + r + ',' + g + ',' + b + ',' + a;
+          let ramp = ramps.get(key);
+          if (!ramp) {
+            ramp = this.createLinearGradient(x, y, x, y + h);
+            const up = (v, k) => Math.max(0, Math.min(255, Math.round(v * k)));
+            ramp.addColorStop(0, `rgba(${up(r, 1.28)},${up(g, 1.28)},${up(b, 1.26)},${a})`);
+            ramp.addColorStop(0.38, `rgba(${r},${g},${b},${a})`);
+            ramp.addColorStop(1, `rgba(${up(r, 0.74)},${up(g, 0.74)},${up(b, 0.76)},${a})`);
+            if (ramps.size > 1400) ramps.clear();
+            ramps.set(key, ramp);
+          }
+          const prev = this.fillStyle;
+          this.fillStyle = ramp;
+          fillRect.call(this, x, y, w, h);
+          if (w >= 70 && h >= 34 && a >= 0.1) {
+            this.fillStyle = hatchFor(this);
+            this.globalAlpha = 0.16;
+            fillRect.call(this, x, y, w, h);
+            this.globalAlpha = 1;
+          }
+          this.fillStyle = prev;
+          return;
+        }
+      }
+    }
+    return fillRect.apply(this, arguments);
+  };
+})();
+
 /* Nothing animates off screen. A drawing that is not in view gives its frame
    budget back, so every drawing that is in view keeps a full 60 fps instead of
    sharing one budget across the whole page. */

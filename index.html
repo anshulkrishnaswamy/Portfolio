@@ -36,11 +36,12 @@
 <link rel="preload" as="font" type="font/woff2" href="./assets/KZYIEKM3.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="./assets/2L3TNOC4.woff2" crossorigin>
 <!-- the ?v= token is a content hash: run ./bump-cache.sh before committing changes to style.css or sections.js -->
-<link rel="stylesheet" href="./style.css?v=446dec01d1">
+<link rel="stylesheet" href="./style.css?v=147ca83271">
 </head>
 <body>
 
 <div class="stars" id="stars" aria-hidden="true"></div>
+<canvas class="dust" id="dust" aria-hidden="true"></canvas>
 <div class="veil" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 
@@ -60,6 +61,9 @@
 <main>
 
   <section class="hero" id="top">
+    <!-- A polished black surface over the first screen. It conceals a real
+         photograph and gives it up only where the pointer has been. -->
+    <canvas class="hero-skin" id="hero-skin" aria-hidden="true"></canvas>
     <div class="wrap">
       <h1 class="hero-name">Anshul<br>Krishnaswamy</h1>
       <p class="hero-degree">B.Tech (Hons)<br>Computer Science and Engineering<br>SoCSE 2023-2027<br>RV University</p>
@@ -71,12 +75,14 @@
       <p class="epithet">MNEMOSYNE-4b</p>
       <h2><a class="title-link" href="https://github.com/anshulkrishnaswamy/AIMC-project">AIMC</a></h2>
       <p class="lede">A memristor crossbar that performs its multiply-accumulate in the wire. The architecture is defined by three things that constrain each other: the row drivers that set the input range, the column lines whose resistance and capacitance bound the array size, and the device model that fixes what accuracy is even achievable before anything is fabricated. There is no converter in the signal path of the cryogenic decision-tree chain, which is the point.</p>
+      <p class="eq eq--lg" role="math" aria-label="The current in column j is the sum over rows i of the conductance at each crossing times the row voltage"><i>I</i><sub><i>j</i></sub><span class="op">=</span><span class="sum">∑</span><span class="lim"><i>i</i></span><i>G</i><sub><i>ij</i></sub><i>V</i><sub><i>i</i></sub></p>
       <div class="plate">
         <canvas id="aimc-canvas" aria-label="Memristor crossbar array with row drivers, sense amplifiers and a single cell in section"></canvas>
         <div class="plate-bar"><span>Crossbar front end</span><span>Model · not schematic</span></div>
       </div>
       <div class="readout" id="aimc-read"></div>
       <p class="lede">Cooling does not buy accuracy in this model. The detector scores the same at 300 K, 77 K and 4 K, because programming noise dominates thermal noise at every one of them; what cooling does change is the wire, and the wire was already small for kilo-ohm devices. The risk that would break the case is device-to-device spread in activation energy, which no single gain fix removes: at a 30 meV mean and 10 percent spread the error after calibration is 33 percent, and at 30 percent spread it is 80 percent.</p>
+      <p class="eq" role="math" aria-label="The energy of one inference is the sum over every operation of how many of them there are times the energy each one costs"><i>E</i><sub>inf</sub><span class="op">=</span><span class="sum">∑</span><span class="lim"><i>k</i></span><i>N</i><sub><i>k</i></sub><i>e</i><sub><i>k</i></sub></p>
       <p class="lede">The energy case was tested against a microcontroller rather than assumed. Feature extraction stays digital in every variant, about 2,300 operations, and on stated constants of 30 pJ per int8 multiply on a low-power MCU, 0.2 pJ per analog multiply and 20 pJ per conversion, one inference costs 69 nJ for the features alone, 71 nJ for the features with a 64-multiply logistic regression on the MCU, 88 nJ for the features with a 640-multiply network on the MCU, and 71 nJ for the same network on the analog array, where the array saves 17 nJ of multiply energy and spends 1.5 nJ on converters. At one inference per second that is 70 to 90 nW of average power against an assumed 2,000 nW of MCU sleep power. Feature extraction and sleep dominate at this model size, so the analog path does not win: it pays only where a decision needs thousands of multiplies or the inference rate is high. The constants are assumptions, not measurements, so the size of the gap is indicative and not a result.</p>
       <div class="results" id="aimc-results">
         <figure class="res" data-plot="wire"></figure>
@@ -213,7 +219,8 @@
   <button class="letter-close" id="letter-close" type="button">Close</button>
 </div>
 
-<script src="./app.js?v=0ff238663b"></script>
-<script src="./sections.js?v=0bee7a3f2a"></script>
+<script src="./app.js?v=5959076539"></script>
+<script src="./sections.js?v=16cea7e58d"></script>
+<script src="./dust.js?v=035346d813"></script>
 </body>
 </html>

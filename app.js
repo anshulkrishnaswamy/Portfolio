@@ -578,6 +578,168 @@ window.addEventListener('keydown', (e) => {
 
 /* background is a single fixed image; nothing moves with scroll */
 
+/* ---------------------------------------------------------------- hero skin */
+/* A polished black surface across the first screen that conceals a real
+   photograph and gives it up only where the pointer has been: a soft dab that
+   widens with the speed of the hand and closes again, like a smudge wiped into
+   smoked glass. Pointer driven only, never scroll. It costs nothing at rest,
+   runs a frame loop only while a smudge is open, and stands down completely
+   under reduced motion. */
+(function heroSkin() {
+  const canvas = document.getElementById('hero-skin');
+  if (!canvas) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = canvas.getContext('2d');
+  const mask = document.createElement('canvas');
+  const mctx = mask.getContext('2d');
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* the mask runs at a fraction of the canvas: the brush is soft, so its own
+     resolution never shows, and a phone pays a third of the fill cost */
+  const MS = fine ? 0.34 : 0.2;
+  const CLOSE = fine ? 0.05 : 0.07;
+  let W = 0, H = 0, dpr = 1, photo = null, raf = 0, life = 0, last = null, visible = true;
+
+  function fit() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    dpr = Math.min(window.devicePixelRatio || 1, fine ? 1.5 : 1);
+    W = Math.round(r.width); H = Math.round(r.height);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    mask.width = Math.max(1, Math.round(W * MS));
+    mask.height = Math.max(1, Math.round(H * MS));
+    return true;
+  }
+
+  function prepare(img) {
+    if (!canvas.width) return;
+    const off = document.createElement('canvas');
+    off.width = canvas.width; off.height = canvas.height;
+    const o = off.getContext('2d');
+    const s = Math.max(off.width / img.width, off.height / img.height);
+    const w = img.width * s, h = img.height * s;
+    o.drawImage(img, (off.width - w) / 2, (off.height - h) * 0.42, w, h);
+    o.globalCompositeOperation = 'source-atop';
+    /* held back to a ghost, and sunk toward the bottom, where the name sits:
+       the photograph may never be the brightest thing behind the type */
+    o.fillStyle = 'rgba(4,5,10,0.26)';
+    o.fillRect(0, 0, off.width, off.height);
+    const g = o.createLinearGradient(0, off.height * 0.40, 0, off.height);
+    g.addColorStop(0, 'rgba(4,5,10,0)');
+    g.addColorStop(0.72, 'rgba(4,5,10,0.62)');
+    g.addColorStop(1, 'rgba(4,5,10,0.94)');
+    o.fillStyle = g;
+    o.fillRect(0, 0, off.width, off.height);
+    photo = off;
+  }
+
+  function dab(x, y, r) {
+    const mx = x * MS, my = y * MS, mr = Math.max(6, r * MS);
+    const g = mctx.createRadialGradient(mx, my, 0, mx, my, mr);
+    g.addColorStop(0, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0.58)');
+    g.addColorStop(0.78, 'rgba(255,255,255,0.16)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    mctx.fillStyle = g;
+    mctx.beginPath();
+    mctx.arc(mx, my, mr, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  function frame() {
+    raf = 0;
+    if (!photo || !visible) return;
+    mctx.globalCompositeOperation = 'destination-out';
+    mctx.fillStyle = 'rgba(0,0,0,' + CLOSE + ')';
+    mctx.fillRect(0, 0, mask.width, mask.height);
+    mctx.globalCompositeOperation = 'source-over';
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 0.96;
+    ctx.drawImage(photo, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+
+    life -= 1;
+    if (life > 0) raf = requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function wipe(x, y, r, px, py) {
+    if (px == null) { dab(x, y, r); return; }
+    /* a fast hand leaves a stroke, not a row of beads: the gap between two
+       samples is filled with dabs that inherit the speed */
+    const d = Math.hypot(x - px, y - py);
+    const steps = Math.min(9, Math.max(1, Math.round(d / (r * 0.45))));
+    for (let i = 1; i <= steps; i++) dab(px + (x - px) * (i / steps), py + (y - py) * (i / steps), r);
+  }
+
+  const host = canvas.parentElement;
+  host.addEventListener('pointermove', (e) => {
+    if (!photo || !visible) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (x < -120 || y < -120 || x > rect.width + 120 || y > rect.height + 120) return;
+    const now = performance.now();
+    let speed = 0;
+    if (last) speed = Math.hypot(x - last.x, y - last.y) / Math.max(8, now - last.t);
+    const r = Math.min(fine ? 190 : 150, (fine ? 66 : 54) + speed * (fine ? 240 : 190));
+    wipe(x, y, r, last ? last.x : null, last ? last.y : null);
+    last = { x, y, t: now };
+    life = fine ? 88 : 64;
+    if (!raf) raf = requestAnimationFrame(frame);
+  }, { passive: true });
+  host.addEventListener('pointerleave', () => { last = null; }, { passive: true });
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+  }
+  let source = null;
+  let rt = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { if (fit() && source) prepare(source); }, 180);
+  });
+  /* the concealed photograph is a swap, not a fixture: one real NASA frame
+     per option, each public domain, each credited in assets/CREDITS.md. The
+     surface, the falloff and the cost are identical whichever is chosen. */
+  const SKINS = {
+    rocket: './assets/hero-rocket.jpg',
+    sun: './assets/hero-sun.jpg',
+    earth: './assets/hero-earth.jpg',
+  };
+  const pick = (new URLSearchParams(location.search).get('skin') || 'rocket').toLowerCase();
+  const img = new Image();
+  img.decoding = 'async';
+  img.addEventListener('load', () => { source = img; if (fit()) prepare(img); }, { once: true });
+  img.src = SKINS[pick] || SKINS.rocket;
+})();
+
+/* One restrained entrance, once per element, on the primary curve. Elements
+   are given the class from script, so with scripting off nothing is hidden. */
+(function reveal() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-in');
+      io.unobserve(e.target);
+    });
+  }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 });
+  document.querySelectorAll('section').forEach((section) => {
+    const blocks = [...section.querySelectorAll('.epithet, h2, .lede, .plate, .readout, .results, .stands')];
+    blocks.forEach((el, i) => {
+      el.classList.add('reveal');
+      el.style.setProperty('--d', Math.min(i, 3) * 70 + 'ms');
+      io.observe(el);
+    });
+  });
+})();
+
 /* Magnetic: the target leans toward the cursor, and the label leans further than
    the surface it sits on. Fine pointers only, and never under reduced motion. */
 (function magnet() {
