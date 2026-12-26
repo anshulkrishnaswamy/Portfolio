@@ -2933,7 +2933,7 @@ const MESH = [
     const L = mob
       ? { mon: { x: 8, y: 128, w: 62, h: 210 }, cellX: 112, plate: 28, top: 112, cellH: 70,
           tap: 140, sw: 190, bus: 226, railA: 268, railB: 318, indY: 74, capY: 402,
-          drv: { x: 96, y: 424, w: 250, h: 34 } }
+          drv: { x: 96, y: 424, w: 250, h: 46 } }
       : { mon: { x: 40, y: 200, w: 104, h: 330 }, cellX: 200, plate: 50, top: 150, cellH: 112,
           tap: 252, sw: 330, bus: 396, railA: 470, railB: 556, indY: 112, capY: 590,
           drv: { x: 260, y: 626, w: 310, h: 52 } };
@@ -2980,8 +2980,10 @@ const MESH = [
       line(ctx, b.gate[0], b.gate[1], b.gate[0], yBot - 40 * s, 0.35);
       line(ctx, b.gate[0], yBot - 40 * s, L.bus, yBot - 40 * s, 0.35);
     }
-    line(ctx, L.bus, L.top - 24 * s, L.bus, L.drv.y + L.drv.h / 2, 0.35);
-    line(ctx, L.bus, L.drv.y + L.drv.h / 2, L.drv.x, L.drv.y + L.drv.h / 2, 0.35);
+    /* the gate bus drops into the top edge of the drive box: it used to run on
+       through the box and out of its left side, which put a wire across both
+       labels inside it */
+    line(ctx, L.bus, L.top - 24 * s, L.bus, L.drv.y, 0.35);
 
     line(ctx, L.railA, L.indY, L.railA, L.capY + 14, 0.65);
     line(ctx, L.railB, L.indY, L.railB, L.capY + 14, 0.65);
@@ -3075,7 +3077,7 @@ const MESH = [
     line(ctx, jog, aBotR, sa2.src[0], aBotR, 0.7);
     hop(ctx, sa2.drn[0], railB, aBotR, railA, 0.7);
     arrow(ctx, (sa2.drn[0] + railA) / 2, aBotR, 1, 0.85);
-    lab(ctx, mob ? 'A pair closed' : "A's pair · closed", swX, aTop - 34 * s, 0.62, 'center', px);
+    lab(ctx, mob ? 'A pair closed' : "A's pair · closed", swX, aTop - 46 * s, 0.62, 'center', px);
 
     // step 2: B's pair, drawn light and open
     const bTap = topA + cellH, bBot = topA + cellH * 2;
