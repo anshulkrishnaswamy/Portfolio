@@ -67,6 +67,13 @@
   };
 })();
 
+/* A figure that animates on its own is drawn at thirty frames a second on a touch
+   device. Every one of these scenes runs for many seconds and the motion in them is
+   slow, so the step is invisible, and it leaves a phone half the drawing work for the
+   same picture. On a fine pointer nothing changes. */
+const COARSE = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+const FIGURE_STEP = COARSE ? 32 : 0;
+
 /* Nothing animates off screen. A drawing that is not in view gives its frame
    budget back, so every drawing that is in view keeps a full 60 fps instead of
    sharing one budget across the whole page. */
@@ -837,8 +844,10 @@ if (seqEl && seqRead) {
   const STILL = 0.55;
   paint(STILL, window.innerWidth <= 640);
   addEventListener('resize', () => { if (reduce) paint(STILL, window.innerWidth <= 640); });
-  let running = false;
+  let running = false, lastK = -1e9;
   const loop = (now) => {
+    if (now - lastK < FIGURE_STEP) { if (running) raf = requestAnimationFrame(loop); return; }
+    lastK = now;
     const mobile = window.innerWidth <= 640;
     const t = reduce ? STILL : ((now % CYCLE) / CYCLE);
     paint(t, mobile);
@@ -1705,13 +1714,9 @@ function flySkopos(canvas, out) {
     ctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
   }
 
-  /* the scene advances over twenty-six seconds; on a touch device it is drawn at thirty
-     frames a second, which is indistinguishable here and leaves the phone half the work */
-  const coarse = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
-  const STEP_MS = coarse ? 32 : 0;
   let running = false, lastPaint = -1e9;
   function loop(now) {
-    if (now - lastPaint < STEP_MS) { if (running) requestAnimationFrame(loop); return; }
+    if (now - lastPaint < FIGURE_STEP) { if (running) requestAnimationFrame(loop); return; }
     const dt = last ? Math.min(50, now - last) : 16;
     last = now; lastPaint = now;
     mission = (mission + dt / 26000) % 1;
@@ -1968,9 +1973,11 @@ function animateAimc(canvas, out) {
   }
 
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let running = false;
+  let running = false, lastA = -1e9;
   function frame(now) {
     if (!size()) { if (running) requestAnimationFrame(frame); return; }
+    if (now - lastA < FIGURE_STEP) { if (running) requestAnimationFrame(frame); return; }
+    lastA = now;
     if (!t0) t0 = now;
     const st = still ? 1.2 : (now - t0) / 1000;
     try { draw(st); } catch (e) {
