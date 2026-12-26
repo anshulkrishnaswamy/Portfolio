@@ -194,6 +194,7 @@
   let held = false;
   let ptr = { x: 0, y: 0, on: false };
   let calm = 0;
+  let lastPaint = -1e9;
 
   function fit() {
     dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 2);
@@ -325,6 +326,11 @@
 
   function frame(now) {
     raf = 0;
+    /* a phone spends its budget once. The field is a drift, and every frame of it
+       is a full-width layer commit, so on a coarse pointer it runs at 30 and the
+       eye reads the same drift. */
+    if (coarse && now - lastPaint < 30) { raf = requestAnimationFrame(frame); return; }
+    lastPaint = now;
     const dt = last ? Math.min(48, now - last) : 16;
     last = now;
     const t = now / 1000;
