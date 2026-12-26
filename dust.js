@@ -23,8 +23,12 @@
 
   const ctx = canvas.getContext('2d');
   const wide = window.innerWidth >= 900;
-  const LOOSE = wide ? 300 : 180;          /* particles that are only field */
-  const FORM = wide ? 780 : 420;
+  const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const small = Math.min(window.innerWidth, window.innerHeight) < 560;
+  /* the field is budgeted, not fixed: a phone draws and integrates a third of
+     what a laptop does, because that is all a phone can carry at sixty */
+  const LOOSE = wide ? 300 : 96;           /* particles that are only field */
+  const FORM = wide ? 780 : (coarse || small ? 170 : 380);
   const MAX = LOOSE + FORM;
   const PULL = wide ? 0.055 : 0.05;        /* formation stiffness */
   const WELL_K = 0.16;                     /* how fast the well travels */
@@ -176,7 +180,11 @@
   }
 
   let W = 0, H = 0, dpr = 1, raf = 0, last = 0;
+  let prevRect = null;
   const well = { x: 0, y: 0, vx: 0, vy: 0, gx: 0, gy: 0, has: false };
+  /* one turn of sine, sampled once: the jitter is a wobble, not a measurement */
+  const SIN = new Float32Array(64);
+  for (let i = 0; i < 64; i++) SIN[i] = Math.sin((i / 64) * Math.PI * 2);
   let cur = null;              /* the element the well belongs to */
   let box = null;              /* where the mark sits */
   let morphFrom = 0, morphing = false;
@@ -186,7 +194,7 @@
   let calm = 0;
 
   function fit() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 2);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
@@ -306,7 +314,9 @@
     const dt = last ? Math.min(48, now - last) : 16;
     last = now;
     const t = now / 1000;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (prevRect) ctx.clearRect(prevRect[0], prevRect[1], prevRect[2] - prevRect[0], prevRect[3] - prevRect[1]);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
 
     if (morphing) {
       if (now - morphFrom > MORPH) morphing = false;
@@ -344,7 +354,7 @@
         /* target = the well plus this particle's place in the mark */
         const ox = p.px + (p.ox - p.px) * me;
         const oy = p.py + (p.oy - p.py) * me;
-        const jx = Math.sin(t * 1.3 + p.ph) * 0.22;
+        const jx = SIN[((t * 20.7 + p.ph * 10.19) | 0) & 63] * 0.22;
         const tx = well.x + ox + jx;
         const ty = well.y + oy;
         p.vx = (p.vx + (tx - p.x) * p.k * 1.6) * 0.9;
@@ -388,15 +398,21 @@
           const bi = p.a >= 0.9375 ? 7 : (p.a * 8) | 0;
           if (bi !== b) continue;
           const sz = Math.max(1, Math.round((p.form ? 1.6 : p.s) * dpr));
-          ctx.fillRect(Math.round(p.x * dpr), Math.round(p.y * dpr), sz, sz);
+          const px = Math.round(p.x * dpr), py = Math.round(p.y * dpr);
+          ctx.fillRect(px, py, sz, sz);
+          if (px < bx0) bx0 = px;
+          if (py < by0) by0 = py;
+          if (px + sz > bx1) bx1 = px + sz;
+          if (py + sz > by1) by1 = py + sz;
         }
       }
     }
     ctx.globalAlpha = 1;
 
     /* stop paying for frames once the field has settled and the well is home */
+    prevRect = bx1 > bx0 ? [bx0 - 26, by0 - 26, bx1 + 26, by1 + 26] : null;
     if (live > 0 || motion > 0.06 || morphing || held) { calm = 0; raf = requestAnimationFrame(frame); }
-    else { calm++; if (calm < 6) raf = requestAnimationFrame(frame); else last = 0; }
+    else { calm++; if (calm < 6) raf = requestAnimationFrame(frame); else { last = 0; ctx.clearRect(0, 0, canvas.width, canvas.height); prevRect = null; } }
   }
 
   /* ---- input ----------------------------------------------------------- */
@@ -416,6 +432,27 @@
   window.addEventListener('pointercancel', release, { passive: true });
   window.addEventListener('blur', release);
 
+  /* touch has no hover, so it gets its own way in: a tap on the page itself
+     gathers the dust into the glyph of the section you are looking at. Taps
+     that belong to a link, a card or the menu are left alone. */
+  if (coarse) {
+    let dx0 = 0, dy0 = 0, t0 = 0;
+    window.addEventListener('pointerdown', (e) => { dx0 = e.clientX; dy0 = e.clientY; t0 = performance.now(); }, { passive: true });
+    window.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - dx0, e.clientY - dy0) > 12) return;
+      if (performance.now() - t0 > 600) return;
+      if (e.target.closest && e.target.closest('a, button, [role="button"], .stand')) return;
+      let best = null, bestD = 1e9;
+      document.querySelectorAll('section[id] .title-link').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > H) return;
+        const d = Math.abs(r.top + r.height / 2 - H * 0.5);
+        if (d < bestD) { bestD = d; best = el; }
+      });
+      if (best && best.__dustStep) best.__dustStep(true);
+    }, { passive: true });
+  }
+
   function bind(el, list, n, kind) {
     el.dataset.dustKind = kind;
     let idx = -1, lastEnter = 0;
@@ -431,6 +468,7 @@
       step(idx >= 0);
     });
     el.addEventListener('focus', () => { if (idx < 0) step(false); });
+    el.__dustStep = step;
     /* a tap moves the well to the next mark; the particle keeps its momentum
        and the offsets cross-fade, so the shape turns rather than restarts */
     el.addEventListener('click', () => step(true));
@@ -461,7 +499,7 @@
     bind(a, marks, Math.min(FORM, 460), 'word');
   });
 
-  if (location.search.includes('dustdebug')) window.__dust = { P, well, get cur() { return cur; }, get box() { return box; } };
+  if (location.search.includes('dustdebug')) window.__dust = { P, well, get cur() { return cur; }, get box() { return box; }, mark: (sel) => { const el = document.querySelector(sel); if (el && el.__dustStep) { el.__dustStep(true); return 1; } return 0; } };
 
   fit();
   let rt = 0;

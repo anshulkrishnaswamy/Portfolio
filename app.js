@@ -616,6 +616,21 @@ window.addEventListener('keydown', (e) => {
   const MS = fine ? 0.34 : 0.2;
   const CLOSE = fine ? 0.05 : 0.07;
   let W = 0, H = 0, dpr = 1, photo = null, raf = 0, life = 0, last = null, visible = true;
+  /* only the part of the surface a stroke has opened is recomposited, so the
+     cost of a smudge is the size of the smudge and not the size of the screen */
+  const scratch = document.createElement('canvas');
+  const sctx = scratch.getContext('2d');
+  let dirty = null;
+  function markDirty(x, y, r) {
+    const x0 = x - r, y0 = y - r, x1 = x + r, y1 = y + r;
+    if (!dirty) dirty = { x0, y0, x1, y1 };
+    else {
+      if (x0 < dirty.x0) dirty.x0 = x0;
+      if (y0 < dirty.y0) dirty.y0 = y0;
+      if (x1 > dirty.x1) dirty.x1 = x1;
+      if (y1 > dirty.y1) dirty.y1 = y1;
+    }
+  }
   let target = null, sm = null;
 
   function fit() {
@@ -652,19 +667,34 @@ window.addEventListener('keydown', (e) => {
     photo = off;
   }
 
-  function dab(x, y, r) {
-    const mx = x * MS, my = y * MS, mr = Math.max(6, r * MS);
-    const g = mctx.createRadialGradient(mx, my, 0, mx, my, mr);
+  /* the brush is built once and blitted: a radial gradient per dab is a
+     gradient object and a fill every time the hand moves */
+  const brush = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const b = c.getContext('2d');
+    const g = b.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(255,255,255,0.92)');
     g.addColorStop(0.42, 'rgba(255,255,255,0.58)');
     g.addColorStop(0.78, 'rgba(255,255,255,0.16)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
-    mctx.fillStyle = g;
-    mctx.beginPath();
-    mctx.arc(mx, my, mr, 0, Math.PI * 2);
-    mctx.fill();
+    b.fillStyle = g;
+    b.beginPath();
+    b.arc(64, 64, 64, 0, Math.PI * 2);
+    b.fill();
+    return c;
+  })();
+
+  function dab(x, y, r) {
+    const mx = x * MS, my = y * MS, mr = Math.max(6, r * MS);
+    mctx.drawImage(brush, mx - mr, my - mr, mr * 2, mr * 2);
   }
 
+  /* on a phone the smudge is composited on every other frame: at thirty hertz
+     an eased brush is still smooth, and it leaves the frame budget to the dust,
+     which is the thing that has to stay fluid under the hand */
+  const alt = !fine;
+  let odd = 0;
   function frame(now) {
     raf = 0;
     if (!photo || !visible) return;
@@ -684,7 +714,11 @@ window.addEventListener('keydown', (e) => {
       const r = Math.min(fine ? 190 : 150, (fine ? 66 : 54) + sp * (fine ? 240 : 190) * 16.7);
       if (d > 0.6) {
         const steps = Math.min(6, Math.max(1, Math.round(d / Math.max(6, r * 0.4))));
-        for (let i = 1; i <= steps; i++) dab(px + (sm.x - px) * (i / steps), py + (sm.y - py) * (i / steps), r);
+        for (let i = 1; i <= steps; i++) {
+          const dx2 = px + (sm.x - px) * (i / steps), dy2 = py + (sm.y - py) * (i / steps);
+          dab(dx2, dy2, r);
+          markDirty(dx2, dy2, r * 1.05);
+        }
       }
       last = { t: now };
     }
@@ -693,18 +727,46 @@ window.addEventListener('keydown', (e) => {
     mctx.fillRect(0, 0, mask.width, mask.height);
     mctx.globalCompositeOperation = 'source-over';
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.globalAlpha = 0.96;
-    ctx.drawImage(photo, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
-    ctx.globalCompositeOperation = 'source-over';
+    odd ^= 1;
+    if (dirty && (!alt || odd)) {
+      const dx = Math.max(0, Math.floor(dirty.x0)), dy = Math.max(0, Math.floor(dirty.y0));
+      const dw = Math.min(W, Math.ceil(dirty.x1)) - dx, dh = Math.min(H, Math.ceil(dirty.y1)) - dy;
+      if (dw > 0 && dh > 0) {
+        const wide = dw >= W * 0.62 && dh >= H * 0.62;
+        if (wide) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.globalAlpha = 0.96;
+          ctx.drawImage(photo, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+          ctx.globalCompositeOperation = 'source-over';
+        } else {
+          const pw = Math.round(dw * dpr), ph = Math.round(dh * dpr);
+          if (scratch.width < pw || scratch.height < ph) {
+            scratch.width = Math.max(scratch.width, pw);
+            scratch.height = Math.max(scratch.height, ph);
+          }
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.clearRect(0, 0, scratch.width, scratch.height);
+          sctx.globalCompositeOperation = 'source-over';
+          sctx.globalAlpha = 0.96;
+          sctx.drawImage(photo, dx * dpr, dy * dpr, pw, ph, 0, 0, pw, ph);
+          sctx.globalAlpha = 1;
+          sctx.globalCompositeOperation = 'destination-in';
+          sctx.drawImage(mask, dx * MS, dy * MS, dw * MS, dh * MS, 0, 0, pw, ph);
+          sctx.globalCompositeOperation = 'source-over';
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(dx * dpr, dy * dpr, pw, ph);
+          ctx.drawImage(scratch, 0, 0, pw, ph, dx * dpr, dy * dpr, pw, ph);
+        }
+      }
+    }
 
     life -= 1;
     if (life > 0) raf = requestAnimationFrame(frame);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    else { ctx.clearRect(0, 0, canvas.width, canvas.height); dirty = null; }
   }
 
   const host = canvas.parentElement;
