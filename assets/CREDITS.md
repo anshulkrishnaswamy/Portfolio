@@ -56,11 +56,19 @@ identical whichever is chosen, so the swap is a one-line change.
   - Author: NASA / Goddard Space Flight Center / Solar Dynamics Observatory (AIA, 304 A)
   - Licence: public domain
   - Changes: centre crop to 1600 x 1000, saturation 0.86, brightness 0.90, contrast 1.05.
-- `hero-rocket.jpg`: "Apollo 11 Saturn V lifting off on July 16, 1969".
-  - Source: https://commons.wikimedia.org/wiki/File:Apollo_11_Saturn_V_lifting_off_on_July_16,_1969.jpg
-  - Author: NASA
-  - Licence: public domain
-  - Changes: greyscale with a cool tint, crop to 1600 x 1000, brightness 0.92.
+- `hero-rocket.jpg` (the default skin): Raptor engine test firing at SpaceX's McGregor
+  development facility, 25 September 2016. Raptor is the full-flow staged combustion
+  engine, which is the reason this frame is the default: it is the engine cycle the
+  AIMC and cryogenic sections argue about, burning.
+  - Source: https://commons.wikimedia.org/wiki/File:Raptor-test-9-25-2016.jpg
+  - Author: Elon Musk / SpaceX
+  - Licence: CC0 1.0 Universal (public domain dedication), as stated on the file page.
+    No attribution required; credited here and in the footer for provenance.
+  - Changes: 1920 px copy, centre crop to 1600 x 1000 with the plume held on the middle
+    line, brightness 0.96, contrast 1.08, colour 0.95, JPEG q84.
+  - The NASA alternative, if this frame ever needs replacing: "A person viewing Raptor
+    Vacuum", NASA, public domain,
+    https://commons.wikimedia.org/wiki/File:A_person_viewing_Raptor_Vacuum.jpg
 
 ## assets/stix-math.woff2, stix-text.woff2, stix-text-italic.woff2
 

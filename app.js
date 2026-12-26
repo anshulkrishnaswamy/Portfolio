@@ -611,6 +611,7 @@ window.addEventListener('keydown', (e) => {
   const MS = fine ? 0.34 : 0.2;
   const CLOSE = fine ? 0.05 : 0.07;
   let W = 0, H = 0, dpr = 1, photo = null, raf = 0, life = 0, last = null, visible = true;
+  let target = null, sm = null;
 
   function fit() {
     const r = canvas.getBoundingClientRect();
@@ -659,9 +660,29 @@ window.addEventListener('keydown', (e) => {
     mctx.fill();
   }
 
-  function frame() {
+  function frame(now) {
     raf = 0;
     if (!photo || !visible) return;
+    /* the pointer is followed, not obeyed: the brush position eases toward the
+       last raw sample, and the dabs are laid along that eased path at a fixed
+       spacing. A mouse that reports at 1000 Hz and one at 60 Hz now leave the
+       same stroke, and nothing jumps when the pointer stops. */
+    if (target) {
+      const dt = last ? Math.min(64, now - last.t) : 16;
+      const k = 1 - Math.pow(1 - 0.34, dt / 16.7);
+      if (!sm) sm = { x: target.x, y: target.y };
+      const px = sm.x, py = sm.y;
+      sm.x += (target.x - sm.x) * k;
+      sm.y += (target.y - sm.y) * k;
+      const d = Math.hypot(sm.x - px, sm.y - py);
+      const sp = d / Math.max(1, dt);
+      const r = Math.min(fine ? 190 : 150, (fine ? 66 : 54) + sp * (fine ? 240 : 190) * 16.7);
+      if (d > 0.6) {
+        const steps = Math.min(6, Math.max(1, Math.round(d / Math.max(6, r * 0.4))));
+        for (let i = 1; i <= steps; i++) dab(px + (sm.x - px) * (i / steps), py + (sm.y - py) * (i / steps), r);
+      }
+      last = { t: now };
+    }
     mctx.globalCompositeOperation = 'destination-out';
     mctx.fillStyle = 'rgba(0,0,0,' + CLOSE + ')';
     mctx.fillRect(0, 0, mask.width, mask.height);
@@ -681,31 +702,19 @@ window.addEventListener('keydown', (e) => {
     else ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
-  function wipe(x, y, r, px, py) {
-    if (px == null) { dab(x, y, r); return; }
-    /* a fast hand leaves a stroke, not a row of beads: the gap between two
-       samples is filled with dabs that inherit the speed */
-    const d = Math.hypot(x - px, y - py);
-    const steps = Math.min(9, Math.max(1, Math.round(d / (r * 0.45))));
-    for (let i = 1; i <= steps; i++) dab(px + (x - px) * (i / steps), py + (y - py) * (i / steps), r);
-  }
-
   const host = canvas.parentElement;
+  /* one raw sample per event: the easing and the spacing happen in the frame,
+     where they can be counted in time rather than in events */
   host.addEventListener('pointermove', (e) => {
     if (!photo || !visible) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     if (x < -120 || y < -120 || x > rect.width + 120 || y > rect.height + 120) return;
-    const now = performance.now();
-    let speed = 0;
-    if (last) speed = Math.hypot(x - last.x, y - last.y) / Math.max(8, now - last.t);
-    const r = Math.min(fine ? 190 : 150, (fine ? 66 : 54) + speed * (fine ? 240 : 190));
-    wipe(x, y, r, last ? last.x : null, last ? last.y : null);
-    last = { x, y, t: now };
+    target = { x, y };
     life = fine ? 88 : 64;
     if (!raf) raf = requestAnimationFrame(frame);
   }, { passive: true });
-  host.addEventListener('pointerleave', () => { last = null; }, { passive: true });
+  host.addEventListener('pointerleave', () => { target = null; sm = null; last = null; }, { passive: true });
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0 }).observe(canvas);

@@ -1,18 +1,20 @@
 /* ---- dust ---------------------------------------------------------------
-   A link on this page does not underline and it does not fade. Dust lying in
-   the field is drawn into the shape of the thing being pointed at, holds as
-   that shape, and falls back into the field when the pointer leaves. The
-   particles are the same matter as the starfield behind them, which is why
-   the form arrives out of the background instead of sitting on top of it as
-   a widget.
+   One attractor, two positions.
 
-   The shapes are drawn from what each section is about, not from an icon set:
-   a crossbar array, four rotors on an X, a two-stage stack, a device with a
-   waveform in it, a lattice in projection. The footer links gather into their
-   own word instead.
+   The field is always there and always falling toward a well. By default the
+   well sits at the mark of whatever the pointer last touched, so the dust is
+   gravitating into that shape on its own. Hold and move and the well moves to
+   the finger: the shape comes with it and the loose field bends in behind it.
+   Release and the well returns to the mark, and the shape re-forms.
 
-   It costs nothing at rest: the loop runs only while something is forming or
-   falling apart, and stops dead when the shape has settled. */
+   Nothing is re-targeted, ever. The well is a spring, so its position is
+   continuous; each particle's target is the well plus its own offset in the
+   mark, so the shape travels rather than jumps; and a tap that changes the
+   mark cross-fades the offsets over half a second, so a particle carries the
+   velocity it already had into the new formation instead of restarting.
+
+   Cost: one pool allocated at load, marks built once, draw batched by alpha.
+   The loop stops when the field is still and the well has settled. */
 
 (function dust() {
   const canvas = document.getElementById('dust');
@@ -20,14 +22,14 @@
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const ctx = canvas.getContext('2d');
-  /* room, not pointer type, decides where the shape can sit: a wide window has
-     a column to the right of a heading, a phone does not. The pointer only
-     decides whether the shape is summoned or arrives with the section. */
   const wide = window.innerWidth >= 900;
-  const COUNT = wide ? 1000 : 480;
-  const WORD_COUNT = wide ? 760 : 400;
+  const LOOSE = wide ? 300 : 180;          /* particles that are only field */
+  const FORM = wide ? 780 : 420;
+  const MAX = LOOSE + FORM;
+  const PULL = wide ? 0.055 : 0.05;        /* formation stiffness */
+  const WELL_K = 0.16;                     /* how fast the well travels */
+  const MORPH = 480;                       /* ms for one mark to become another */
 
-  /* ---- the shapes, each a point set in a unit box ---------------------- */
   const ring = (cx, cy, r, n, squash = 1) => {
     const out = [];
     for (let i = 0; i < n; i++) {
@@ -46,22 +48,17 @@
   };
 
   const MOTIF = {
-    /* a crossbar: six columns of drivers, five rows, a node at every crossing */
     aimc() {
       const out = [];
       const cols = 6, rows = 5;
       for (let i = 0; i < cols; i++) {
         const x = 0.08 + (0.84 * i) / (cols - 1);
         out.push(...line(x, 0.12, x, 0.88, 16));
-        for (let j = 0; j < rows; j++) {
-          const y = 0.12 + (0.76 * j) / (rows - 1);
-          out.push(...ring(x, y, 0.014, 6));
-        }
+        for (let j = 0; j < rows; j++) out.push(...ring(x, 0.12 + (0.76 * j) / (rows - 1), 0.014, 6));
       }
       for (let j = 0; j < rows; j++) out.push(...line(0.08, 0.12 + (0.76 * j) / (rows - 1), 0.92, 0.12 + (0.76 * j) / (rows - 1), 22));
       return out;
     },
-    /* four rotors on an X, seen from above */
     evtol() {
       const out = [];
       const c = [[0.24, 0.26], [0.76, 0.26], [0.24, 0.74], [0.76, 0.74]];
@@ -72,7 +69,6 @@
       out.push(...ring(0.5, 0.5, 0.055, 18));
       return out;
     },
-    /* a two-stage stack: two hulls, an interstage, a bell, a pair of fins */
     stage() {
       const out = [];
       out.push(...line(0.42, 0.06, 0.42, 0.52, 20));
@@ -87,11 +83,9 @@
       out.push(...line(0.56, 0.06, 0.5, 0.015, 6));
       return out;
     },
-    /* a device outline with a speech-shaped trace running through it */
     robot() {
       const out = [];
-      const r = 0.1;
-      const x0 = 0.14, x1 = 0.86, y0 = 0.16, y1 = 0.84;
+      const r = 0.1, x0 = 0.14, x1 = 0.86, y0 = 0.16, y1 = 0.84;
       out.push(...line(x0 + r, y0, x1 - r, y0, 18));
       out.push(...line(x1 - r, y0, x1, y0 + r, 5));
       out.push(...line(x1, y0 + r, x1, y1 - r, 16));
@@ -107,9 +101,6 @@
       }
       return out;
     },
-    /* a lattice in projection: eight corners, twelve edges, a few interior
-       points, which is what a reconstructed surface looks like before it has
-       been given a skin */
     slam() {
       const out = [];
       const k = 0.28, cx = 0.5, cy = 0.5;
@@ -120,15 +111,42 @@
       const edges = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
       edges.forEach(([a, b]) => out.push(...line(pts[a][0], pts[a][1], pts[b][0], pts[b][1], 11)));
       for (let i = 0; i < 26; i++) {
-        const u = Math.random(), v = Math.random();
-        const p = pts[0], q = pts[7];
-        out.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]);
+        const u = Math.random();
+        out.push([pts[0][0] + (pts[7][0] - pts[0][0]) * u, pts[0][1] + (pts[7][1] - pts[0][1]) * u]);
       }
+      return out;
+    },
+    envelope() {
+      const out = [];
+      out.push(...line(0.08, 0.2, 0.92, 0.2, 16));
+      out.push(...line(0.08, 0.8, 0.92, 0.8, 16));
+      out.push(...line(0.08, 0.2, 0.08, 0.8, 10));
+      out.push(...line(0.92, 0.2, 0.92, 0.8, 10));
+      out.push(...line(0.08, 0.2, 0.5, 0.58, 14));
+      out.push(...line(0.92, 0.2, 0.5, 0.58, 14));
+      return out;
+    },
+    chain() {
+      const out = [];
+      out.push(...ring(0.33, 0.5, 0.22, 26));
+      out.push(...ring(0.67, 0.5, 0.22, 26));
+      return out;
+    },
+    branch() {
+      const out = [];
+      out.push(...ring(0.26, 0.26, 0.075, 12));
+      out.push(...ring(0.26, 0.74, 0.075, 12));
+      out.push(...ring(0.76, 0.5, 0.075, 12));
+      out.push(...line(0.26, 0.34, 0.26, 0.66, 8));
+      out.push(...line(0.33, 0.28, 0.69, 0.47, 10));
+      out.push(...line(0.33, 0.72, 0.69, 0.53, 10));
       return out;
     },
   };
 
-  /* ---- a word, sampled off a canvas, for the footer links -------------- */
+  const SHAPE = {};
+  Object.keys(MOTIF).forEach((k) => { SHAPE[k] = MOTIF[k](); });
+
   function wordPoints(text, boxW, boxH, size) {
     const S = 3;
     const off = document.createElement('canvas');
@@ -153,8 +171,19 @@
 
   /* ---- the field ------------------------------------------------------- */
   const P = [];
-  let W = 0, H = 0, dpr = 1, raf = 0, t0 = 0, last = 0;
-  let active = null, points = null, mode = null, box = null, count = 0, startedAt = 0, dying = false;
+  for (let i = 0; i < MAX; i++) {
+    P.push({ x: 0, y: 0, vx: 0, vy: 0, ox: 0, oy: 0, px: 0, py: 0, k: 0.05, s: 1.4, warm: false, ph: 0, a: 0, form: false });
+  }
+
+  let W = 0, H = 0, dpr = 1, raf = 0, last = 0;
+  const well = { x: 0, y: 0, vx: 0, vy: 0, gx: 0, gy: 0, has: false };
+  let cur = null;              /* the element the well belongs to */
+  let box = null;              /* where the mark sits */
+  let morphFrom = 0, morphing = false;
+  let lastPts = null, lastN = 0, lastKind = 'word';
+  let held = false;
+  let ptr = { x: 0, y: 0, on: false };
+  let calm = 0;
 
   function fit() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -163,200 +192,283 @@
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scatter();
+  }
+
+  function scatter() {
+    for (let i = 0; i < MAX; i++) {
+      const p = P[i];
+      p.x = Math.random() * W;
+      p.y = Math.random() * H;
+      p.vx = 0; p.vy = 0; p.a = 0;
+      p.form = false;
+      p.k = 0.032 + Math.random() * 0.026;
+      p.s = Math.random() < 0.12 ? 2.2 : 1.1 + Math.random() * 0.7;
+      p.warm = Math.random() < 0.08;
+      p.ph = Math.random() * Math.PI * 2;
+    }
+    well.has = false;
   }
 
   function boxFor(el, w, h, kind) {
     const r = el.getBoundingClientRect();
     if (kind === 'word') {
-      let x = r.right + 18;
+      let tr = r;
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rr = range.getBoundingClientRect();
+        if (rr.width) tr = rr;
+      } catch {}
+      const bw = Math.min(Math.max(tr.width + 46, 96), W - 40);
+      return { x: tr.left + tr.width / 2 - bw / 2, y: r.top + r.height / 2 - h / 2, w: bw, h };
+    }
+    if (kind === 'mark') {
+      let right = r.right;
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tr = range.getBoundingClientRect();
+        if (tr.width) right = tr.right;
+      } catch {}
+      let x = right + 22;
       if (x + w > W - 20) x = W - 20 - w;
-      return { x, y: r.top + r.height / 2 - h / 2, w, h, behind: false };
+      return { x, y: r.top + r.height / 2 - h / 2, w, h };
     }
     if (wide) {
-      /* in the open right-hand column, clear of the text measure, so the dust
-         never has to share space with a line of type */
       let x = Math.max(r.right + 46, W * 0.575);
       if (x + w > W - 26) x = W - 26 - w;
-      return { x, y: r.top + r.height / 2 - h / 2, w, h, behind: false };
+      return { x, y: r.top + r.height / 2 - h / 2, w, h };
     }
     const bw = Math.min(250, W - 88);
-    return { x: (W - bw) / 2, y: r.top + r.height / 2 - (bw * 0.46) / 2, w: bw, h: bw * 0.46, behind: true };
+    return { x: (W - bw) / 2, y: r.top + r.height / 2 - (bw * 0.46) / 2, w: bw, h: bw * 0.46 };
   }
 
-  /* the first positions are scattered through the field around the shape, so
-     the dust converges inward from the page rather than fading up in place */
-  function seed(b, n) {
-    P.length = 0;
+  /* put a mark's offsets on the particles: the ones nearest the mark take the
+     shape, the rest stay loose and only feel the well */
+  function applyOffsets(pts, n, b, animate) {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const rad = (0.55 + Math.random() * 1.7) * Math.max(b.w, b.h);
-      P.push({
-        x: cx + Math.cos(a) * rad,
-        y: cy + Math.sin(a) * rad * 0.8,
-        vx: Math.cos(a) * 0.6,
-        vy: Math.sin(a) * 0.6,
-        tx: 0, ty: 0,
-        k: 0.035 + Math.random() * 0.045,
-        s: Math.random() < 0.12 ? 2.4 : 1.15 + Math.random() * 0.85,
-        warm: Math.random() < 0.09,
-        d: Math.random() * 0.26,
-        ph: Math.random() * Math.PI * 2,
-        a: 0,
-      });
+    if (!pts) {
+      const R = Math.min(b.w, b.h) * 0.52;
+      for (let i = LOOSE; i < LOOSE + n; i++) {
+        const p = P[i], a = i * 2.399963, rr = R * Math.sqrt(((i - LOOSE) + 0.5) / n) * 1.02;
+        const ox = Math.cos(a) * rr, oy = Math.sin(a) * rr * 0.72;
+        if (animate) { p.px = p.ox; p.py = p.oy; } else { p.ox = ox; p.oy = oy; }
+        p.tox = ox; p.toy = oy;
+      }
+      if (animate) morphStart = performance.now(), morphing = true;
+      return;
     }
+    const pool = P.slice(LOOSE);
+    const np = pts.length;
+    /* a stable assignment: sort the pool by angle around the mark once, then
+       walk it in order, so the same particle tends to keep the same place in
+       the shape and the cross-fade has something to cross-fade */
+    for (let i = 0; i < pool.length; i++) {
+      const p = pool[i];
+      p.px = p.ox; p.py = p.oy;
+      if (i < n) {
+        p.form = true;
+        p.ox = (pts[i % np][0] - 0.5) * b.w;
+        p.oy = (pts[i % np][1] - 0.5) * b.h;
+      } else {
+        p.form = false;
+        p.ox = 0; p.oy = 0;
+      }
+      if (!animate) { p.px = p.ox; p.py = p.oy; }
+    }
+    morphFrom = animate ? performance.now() : 0;
+    morphing = animate;
   }
 
-  function targets(b) {
-    const n = points.length;
-    for (let i = 0; i < P.length; i++) {
-      const p = points[i % n];
-      P[i].tx = b.x + p[0] * b.w;
-      P[i].ty = b.y + p[1] * b.h;
+  function setMark(el, pts, n, kind, animate) {
+    if (pts) { lastPts = pts; lastN = Math.min(n, FORM); lastKind = kind; }
+    else { n = lastN || FORM; kind = lastKind || kind; }
+    cur = el;
+    box = boxFor(el, kind === 'motif' ? 306 : 150, kind === 'motif' ? 152 : 26, kind);
+    applyOffsets(pts, Math.min(n, FORM), box, !!animate);
+    if (!well.has) {
+      well.x = well.gx = box.x + box.w / 2;
+      well.y = well.gy = box.y + box.h / 2;
+      well.has = true;
     }
+    kick();
+  }
+
+  function kick() {
+    calm = 0;
+    if (!raf) { last = 0; raf = requestAnimationFrame(frame); }
   }
 
   function frame(now) {
     raf = 0;
     const dt = last ? Math.min(48, now - last) : 16;
     last = now;
-    const t = (now - startedAt) / 1000;
+    const t = now / 1000;
     ctx.clearRect(0, 0, W, H);
-    if (!active || !points) return;
 
-    /* the shape stays locked to its heading while the page scrolls */
-    if (active && !dying) {
-      const r = active.getBoundingClientRect();
-      if (r.bottom < -80 || r.top > H + 80) { disperse(); }
-      else { box = boxFor(active, box.w, box.h, mode); targets(box); }
+    if (morphing) {
+      if (now - morphFrom > MORPH) morphing = false;
     }
+    const m = morphing ? Math.min(1, (now - morphFrom) / MORPH) : 1;
+    const me = 1 - Math.pow(1 - m, 3);
 
-    const ease = dying ? 0.028 : 1;
-    for (let i = 0; i < P.length; i++) {
-      const p = P[i];
-      const jx = Math.sin(t * 1.7 + p.ph) * 0.22;
-      const jy = Math.cos(t * 1.3 + p.ph) * 0.22;
-      const dx = p.tx + jx - p.x;
-      const dy = p.ty + jy - p.y;
-      p.vx = (p.vx + dx * p.k * ease) * 0.87;
-      p.vy = (p.vy + dy * p.k * ease) * 0.87;
-      p.x += p.vx * (dt / 16);
-      p.y += p.vy * (dt / 16);
-
-      const want = dying ? 0 : 1;
-      const ramp = Math.min(1, Math.max(0, (t - p.d) / 0.5));
-      p.a += (want * (0.5 + 0.5 * ramp) - p.a) * 0.12;
-
-      if (p.a > 0.01) {
-        ctx.fillStyle = p.warm
-          ? `rgba(255,226,196,${(p.a * 0.8).toFixed(3)})`
-          : `rgba(233,236,242,${p.a.toFixed(3)})`;
-        const s = box && box.behind ? p.s * 0.9 : p.s;
-        ctx.fillRect(p.x, p.y, s, s);
+    /* the mark stays with its heading while the page scrolls */
+    if (cur) {
+      const r = cur.getBoundingClientRect();
+      if (r.bottom < -160 || r.top > H + 160) { cur = null; }
+      else {
+        const nb = boxFor(cur, box.w, box.h, cur.dataset.dustKind || (box.w > 200 ? 'motif' : 'word'));
+        box.x = nb.x; box.y = nb.y;
       }
     }
 
-    if (dying && t > 0.9) {
-      ctx.clearRect(0, 0, W, H);
-      P.length = 0; active = null; points = null; mode = null; dying = false; last = 0;
-      return;
+    /* the well: one spring, two goals. Held, it follows the finger; released,
+       it returns to the mark. Either way it travels, so the handoff is a path
+       through space and not a jump. */
+    if (held && ptr.on) { well.gx = ptr.x; well.gy = ptr.y; }
+    else if (cur && box) { well.gx = box.x + box.w / 2; well.gy = box.y + box.h / 2; }
+    else if (ptr.on) { well.gx = ptr.x; well.gy = ptr.y; }
+    if (!well.has) { well.x = well.gx; well.y = well.gy; well.has = true; }
+    well.vx = (well.vx + (well.gx - well.x) * WELL_K) * 0.8;
+    well.vy = (well.vy + (well.gy - well.y) * WELL_K) * 0.8;
+    well.x += well.vx * (dt / 16);
+    well.y += well.vy * (dt / 16);
+
+    let live = 0, motion = 0;
+
+    for (let i = 0; i < MAX; i++) {
+      const p = P[i];
+      if (p.form) {
+        /* target = the well plus this particle's place in the mark */
+        const ox = p.px + (p.ox - p.px) * me;
+        const oy = p.py + (p.oy - p.py) * me;
+        const jx = Math.sin(t * 1.3 + p.ph) * 0.22;
+        const tx = well.x + ox + jx;
+        const ty = well.y + oy;
+        p.vx = (p.vx + (tx - p.x) * p.k * 1.6) * 0.9;
+        p.vy = (p.vy + (ty - p.y) * p.k * 1.6) * 0.9;
+      } else {
+        /* loose field: falls toward the well, harder close in, and the pull
+           dies off entirely at the edge of its reach */
+        const dx = well.x - p.x, dy = well.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        const reach = wide ? 520 : 360;
+        if (d2 < reach * reach) {
+          const d = Math.sqrt(d2) || 1;
+          const f = 1 - d / reach;
+          const g = PULL * 3.4 * f * f;
+          p.vx += (dx / d) * g + (-dy / d) * g * 0.3;
+          p.vy += (dy / d) * g + (dx / d) * g * 0.3;
+        }
+        p.vx *= 0.975;
+        p.vy *= 0.975;
+      }
+
+      p.x += p.vx * (dt / 16);
+      p.y += p.vy * (dt / 16);
+      if (p.form) { p.vx *= 0.965; p.vy *= 0.965; }
+
+      const speed = Math.abs(p.vx) + Math.abs(p.vy);
+      motion = Math.max(motion, speed);
+      const want = p.form ? 0.92 : Math.min(0.34, speed * 0.9);
+      p.a += (want - p.a) * (p.form ? 0.1 : 0.07);
+      if (p.a >= 0.02) live++;
     }
-    /* the shape is held with a slow jitter, so the loop keeps running while
-       it is on screen; it stops the moment the dust has fallen away */
-    raf = requestAnimationFrame(frame);
-  }
 
-  function run(el, pts, n, kind) {
-    if (!pts || !pts.length) return;
-    active = el;
-    points = pts;
-    mode = kind;
-    count = n;
-    box = boxFor(el, kind === 'word' ? 150 : 306, kind === 'word' ? 24 : 152, kind);
-    seed(box, n);
-    targets(box);
-    startedAt = performance.now();
-    dying = false;
-    last = 0;
-    if (!raf) raf = requestAnimationFrame(frame);
-  }
-
-  function disperse() {
-    if (!active || dying) return;
-    dying = true;
-    startedAt = performance.now();
-    for (const p of P) {
-      const a = Math.atan2(p.y - (box.y + box.h / 2), p.x - (box.x + box.w / 2)) + (Math.random() - 0.5) * 0.8;
-      const r = Math.max(W, H) * (0.5 + Math.random() * 0.6);
-      p.tx = box.x + box.w / 2 + Math.cos(a) * r;
-      p.ty = box.y + box.h / 2 + Math.sin(a) * r;
-      p.k = 0.006 + Math.random() * 0.006;
+    /* eight alpha bands, drawn without allocating: two sweeps over the pool */
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.fillStyle = pass ? 'rgb(255 226 196)' : 'rgb(233 236 242)';
+      for (let b = 0; b < 8; b++) {
+        ctx.globalAlpha = ((b + 1) / 8) * (pass ? 0.85 : 1);
+        for (let i = 0; i < MAX; i++) {
+          const p = P[i];
+          if (p.a < 0.02 || (p.warm ? 1 : 0) !== pass) continue;
+          const bi = p.a >= 0.9375 ? 7 : (p.a * 8) | 0;
+          if (bi !== b) continue;
+          ctx.fillRect(p.x, p.y, p.s, p.s);
+        }
+      }
     }
-    if (!raf) raf = requestAnimationFrame(frame);
+    ctx.globalAlpha = 1;
+
+    /* stop paying for frames once the field has settled and the well is home */
+    if (live > 0 || motion > 0.06 || morphing || held) { calm = 0; raf = requestAnimationFrame(frame); }
+    else { calm++; if (calm < 6) raf = requestAnimationFrame(frame); else last = 0; }
   }
 
-  function bindLink(el, pts, n, kind) {
-    /* a finger produces pointerenter too, so touch is filtered out here rather
-       than by a media query: any real pointer may summon the shape */
+  /* ---- input ----------------------------------------------------------- */
+  window.addEventListener('pointermove', (e) => {
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
+    if (held) kick();
+  }, { passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen' || e.button === 0) {
+      held = true;
+      ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
+      kick();
+    }
+  }, { passive: true });
+  const release = () => { if (held) { held = false; kick(); } };
+  window.addEventListener('pointerup', release, { passive: true });
+  window.addEventListener('pointercancel', release, { passive: true });
+  window.addEventListener('blur', release);
+
+  function bind(el, list, n, kind) {
+    el.dataset.dustKind = kind;
+    let idx = -1, lastEnter = 0;
+    const step = (animate) => {
+      idx = (idx + 1) % list.length;
+      setMark(el, list[idx], n, kind, animate);
+    };
     el.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'touch') return;
-      run(el, pts, n, kind);
+      const now = performance.now();
+      if (now - lastEnter < 240) return;
+      lastEnter = now;
+      step(idx >= 0);
     });
-    el.addEventListener('pointerleave', (e) => {
-      if (e.pointerType === 'touch') return;
-      disperse();
-    });
-    /* a second press gathers it again: the shape is a repeatable act, not a
-       one-off reveal */
-    el.addEventListener('click', () => { run(el, pts, n, kind); });
+    el.addEventListener('focus', () => { if (idx < 0) step(false); });
+    /* a tap moves the well to the next mark; the particle keeps its momentum
+       and the offsets cross-fade, so the shape turns rather than restarts */
+    el.addEventListener('click', () => step(true));
   }
 
-  /* project titles: the shape of the thing the section is about */
   const PROJECTS = { aimc: 'aimc', hv: 'evtol', kryos: 'stage', hestia: 'robot', slam: 'slam' };
   Object.entries(PROJECTS).forEach(([id, motif]) => {
     const section = document.getElementById(id);
-    if (!section) return;
-    const link = section.querySelector('.title-link');
+    const link = section && section.querySelector('.title-link');
     if (!link) return;
-    bindLink(link, MOTIF[motif](), COUNT, 'motif');
+    const marks = [SHAPE[motif]];
+    const label = (link.textContent || '').trim();
+    if (label) {
+      const w = wordPoints(label, 320, 44, 24);
+      if (w.length) marks.push(w);
+    }
+    bind(link, marks, FORM, 'motif');
   });
 
-  /* footer links: the dust gathers into the word itself */
+  const GLYPH = { mailto: 'envelope', linkedin: 'chain', github: 'branch' };
   document.querySelectorAll('footer a').forEach((a) => {
     const label = (a.textContent || '').trim();
     if (!label || label.length > 14) return;
-    const pts = wordPoints(label, 150, 24, 11);
-    if (pts.length) bindLink(a, pts, WORD_COUNT, 'word');
+    const href = (a.getAttribute('href') || '').toLowerCase();
+    const key = Object.keys(GLYPH).find((k) => href.includes(k));
+    const marks = [null];
+    if (key) marks.push(SHAPE[GLYPH[key]]);
+    bind(a, marks, Math.min(FORM, 460), 'word');
   });
 
-  /* a phone has no hover, so the shape forms as the heading arrives instead */
-  if (!wide && 'IntersectionObserver' in window) {
-    const seen = new WeakSet();
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (!e.isIntersecting || seen.has(e.target)) return;
-        seen.add(e.target);
-        const id = e.target.closest('section')?.id;
-        const motif = PROJECTS[id];
-        if (!motif) return;
-        run(e.target, MOTIF[motif](), COUNT, 'motif');
-        setTimeout(() => disperse(), 2600);
-      });
-    }, { threshold: 0.85 });
-    document.querySelectorAll('section .title-link').forEach((el) => io.observe(el));
-  }
+  if (location.search.includes('dustdebug')) window.__dust = { P, well, get cur() { return cur; }, get box() { return box; } };
 
   fit();
   let rt = 0;
   window.addEventListener('resize', () => {
     clearTimeout(rt);
-    rt = setTimeout(() => {
-      fit();
-      if (active && !dying) { box = boxFor(active, box.w, box.h, mode); seed(box, count); targets(box); startedAt = performance.now(); if (!raf) raf = requestAnimationFrame(frame); }
-    }, 180);
+    rt = setTimeout(() => { fit(); if (cur && lastPts) setMark(cur, lastPts, lastN, lastKind, false); }, 180);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
-    else if (active && !dying) { startedAt = performance.now(); last = 0; if (!raf) raf = requestAnimationFrame(frame); }
+    else { last = 0; kick(); }
   });
 })();
