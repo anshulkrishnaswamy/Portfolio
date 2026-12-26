@@ -721,13 +721,33 @@ html.is-ready .plate canvas { opacity: 1; }
   width: min(760px, 100%);
   max-height: min(78dvh, 760px);
   overflow-y: auto;
+  /* the fade is a mask on the scrollport, so it holds at the edge however the
+     card is scrolled; the classes below switch it off at the ends it has reached */
+  --fade-top: 0px;
+  --fade-bot: 22px;
+  -webkit-mask-image: linear-gradient(to bottom, hsl(0 0% 0% / 0) 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bot)), hsl(0 0% 0% / 0) 100%);
+  mask-image: linear-gradient(to bottom, hsl(0 0% 0% / 0) 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bot)), hsl(0 0% 0% / 0) 100%);
   padding: 34px 36px 30px;
   border: 0;
-  background: hsl(var(--h) 24% 6%);
+  /* a letter runs longer than the card on a phone, and a sentence cut off at a
+     hard edge reads as a mistake. These are scroll shadows: the card's own
+     colour falling away at whichever edge still has something behind it, so the
+     cue appears while there is more to read and leaves when there is not. */
+  background-color: hsl(var(--h) 24% 6%);
+  background-image:
+    linear-gradient(hsl(var(--h) 24% 6%) 30%, hsl(var(--h) 24% 6% / 0)),
+    linear-gradient(hsl(var(--h) 24% 6% / 0), hsl(var(--h) 24% 6%) 70%),
+    radial-gradient(farthest-side at 50% 0, hsl(var(--h) 45% 2% / 0.62), hsl(var(--h) 45% 2% / 0)),
+    radial-gradient(farthest-side at 50% 100%, hsl(var(--h) 45% 2% / 0.62), hsl(var(--h) 45% 2% / 0));
+  background-repeat: no-repeat;
+  background-size: 100% 46px, 100% 46px, 100% 18px, 100% 18px;
+  background-attachment: local, local, scroll, scroll;
   box-shadow: var(--shadow-plate);
   scrollbar-width: thin;
   scrollbar-color: hsl(var(--h) 20% 70% / 0.3) transparent;
 }
+.letter-card:not(.at-top) { --fade-top: 26px; }
+.letter-card.at-end { --fade-bot: 0px; }
 .letter-card h3 { margin: 0 0 2px; font-family: var(--serif); font-weight: 400; font-size: 26px; }
 .letter-card .role { margin: 0 0 var(--s4); color: var(--dim); font-size: 11.5px; letter-spacing: 0.04em; }
 /* the letter is the same italic serif as the excerpt on the card it was opened

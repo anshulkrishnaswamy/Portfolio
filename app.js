@@ -451,8 +451,18 @@ function letterOpen(i, from) {
   modal.inert = false;
   modal.classList.add('is-open');
   modalBody.scrollTop = 0;
+  letterEdges();
   modalClose.focus();
 }
+
+/* the card fades at whichever edge still has text behind it, so a letter that
+   runs past the card reads as continuing rather than as cut off */
+function letterEdges() {
+  const max = modalBody.scrollHeight - modalBody.clientHeight;
+  modalBody.classList.toggle('at-top', modalBody.scrollTop <= 2);
+  modalBody.classList.toggle('at-end', max <= 2 || modalBody.scrollTop >= max - 2);
+}
+modalBody.addEventListener('scroll', letterEdges, { passive: true });
 
 function letterClose() {
   if (!modal.classList.contains('is-open')) return;
