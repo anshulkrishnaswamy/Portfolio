@@ -2,7 +2,12 @@
    Space and industrial: real nebula colour in the sky, ink on black below it. */
 
 const INK = '#e9ecf2';
-const hair = (a) => `rgba(233,236,242,${a})`;
+/* Drawing ink. Everything drawn sits a stop brighter than the value it asks
+   for, so line work reads as ink on black rather than as a ghost: the faintest
+   grid tick stays quiet, a structural line is unmistakably a line. One curve
+   for the whole document keeps the hierarchy the drawings were drawn with. */
+const ink = (a) => Math.min(0.92, +(a * 1.5 + 0.045).toFixed(3));
+const hair = (a) => `rgba(233,236,242,${ink(a)})`;
 
 /* A box that has just been filled takes a dark edge, so the fill step does the separating and no box
    carries a bright rim. A box drawn on its outlines alone keeps its stroke at full strength: in a
