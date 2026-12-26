@@ -1482,7 +1482,7 @@ function flySkopos(canvas, out) {
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const mask = new Uint8Array(100 * 70);
   const STILL = 0.62;
-  let W = 1200, H = 660, yaw = 0.30, pitch = 0.30, drag = null, last = 0;
+  let W = 1200, H = 660, yaw = 0.38, pitch = 0.52, drag = null, last = 0;
   let mission = STILL, propPhase = 0;
 
   const rot = (p) => {
@@ -1605,7 +1605,7 @@ function flySkopos(canvas, out) {
       const active = k === st.k;
       const done = k < st.k;
       ctx.setLineDash(p.kind === 'nadir' ? [] : [6, 5]);
-      ctx.strokeStyle = active ? 'rgba(190,220,255,0.85)' : done ? 'rgba(150,182,222,0.30)' : 'rgba(150,182,222,0.14)';
+      ctx.strokeStyle = active ? 'rgba(190,220,255,0.92)' : done ? 'rgba(150,182,222,0.42)' : 'rgba(150,182,222,0.20)';
       ctx.lineWidth = active ? 1.8 : 1;
       ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
       ctx.setLineDash([]);
@@ -1634,7 +1634,7 @@ function flySkopos(canvas, out) {
     const heading = Math.atan2(p.to[1] - p.from[1], p.to[0] - p.from[0]);
     const bodyYaw = heading;
     const bodyPitch = p.kind === 'oblique' ? -0.42 : 0;
-    const SCALE = mobile ? 14.0 : 13.0;
+    const SCALE = mobile ? 17.0 : 15.5;
     const gi = Math.max(0, Math.min(SITE.nx - 1, Math.round(ax / SITE.step)));
     const gj = Math.max(0, Math.min(SITE.ny - 1, Math.round(ay / SITE.step)));
     const gz = SITE.Z(gi, gj) || 0;
@@ -1686,13 +1686,30 @@ function flySkopos(canvas, out) {
     ctx.fillStyle = 'rgba(233,236,242,0.62)';
     ctx.textAlign = 'left';
     ctx.strokeStyle = 'rgba(233,236,242,0.24)'; ctx.lineWidth = 1;
-    const alx = mobile ? 14 : Math.max(24, Math.min(W - 210, airP[0] + 54));
-    const aly = mobile ? 22 : Math.max(20, Math.min(H - 150, airP[1] - 42));
+    /* the label sits in the furniture register at the top left on a phone, beside
+       the aircraft on a desk. Either way the leader runs to the aircraft itself:
+       a stub that points at nothing labels nothing. */
+    const LABEL = 'AIRFRAME · REPRESENTATIVE';
+    const tw = ctx.measureText(LABEL).width;
+    let alx, aly;
+    if (mobile) {
+      alx = 14; aly = 22;
+    } else {
+      const rightX = airP[0] + 44;
+      alx = rightX + tw < W - 24 ? rightX : Math.max(24, airP[0] - 44 - tw);
+      aly = Math.max(20, Math.min(H - 150, airP[1] - 42));
+    }
+    const toRight = alx > airP[0];
+    const ex = toRight ? alx - 6 : alx + tw + 6;
+    const tipX = airP[0] + (toRight ? 9 : -9);
+    const tipY = airP[1] - 8;
+    const elbowX = toRight ? Math.max(tipX + 10, ex - 20) : Math.min(tipX - 10, ex + 20);
     ctx.beginPath();
-    ctx.moveTo(mobile ? 46 : airP[0] + 6, mobile ? 18 : airP[1] - 6);
-    ctx.lineTo(alx - 4, aly + 2);
+    ctx.moveTo(ex, aly - 3);
+    ctx.lineTo(elbowX, aly - 3);
+    ctx.lineTo(tipX, tipY);
     ctx.stroke();
-    ctx.fillText('AIRFRAME · REPRESENTATIVE', alx, aly);
+    ctx.fillText(LABEL, alx, aly);
 
     // legend: the five passes, the flying one lit
     const lx = mobile ? 14 : 26;
