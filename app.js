@@ -335,7 +335,7 @@ const LETTERS = {
     paras: [
       'I have mentored Anshul for the past seven years and have watched him grow from a curious student into a thoughtful young engineer. What stands out most is how quickly he learns: he picks up new subjects fast, absorbs them deeply and keeps pushing himself to learn more. He asks the right questions, takes feedback well and follows through on what he commits to. Anshul will bring energy, curiosity and a strong work ethic to any team, and I recommend him without hesitation.',
     ],
-    sig: 'Srinivas Katta · Founder@RuleZero · Founding Partner@IndusLaw · BA LLB, NLSIU',
+    sig: 'Srinivas Katta · BA LLB, NLSIU',
   },
   srikar: {
     name: 'Srikar Srinath',
@@ -347,7 +347,7 @@ const LETTERS = {
       'Many younger researchers, especially in India, have great theoretical knowledge, but few have the opportunity or willingness to get their hands dirty. Anshul does not have that problem. He has experience building and testing drones and batteries in the field and is familiar with the grind of experimentation and applied research.',
       'Where he could gain from mentoring: his idea generation still outruns his feasibility checking. He reaches for the architecture before pinning down the constraints that will govern it. That is exactly the habit an apprenticeship under working researchers corrects. He has the temperament for the correction to be taken in the right spirit and the willingness to start over. He would be an asset to your program.',
     ],
-    sig: 'Srikar Srinath · Staff Applied Research Scientist in AI, Xero Inc. · BS Electrical Engineering, MIT · BS Molecular Biology · MS, PhD Astronomy',
+    sig: 'Srikar Srinath · BS Electrical Engineering, MIT · BS Molecular Biology · MS, PhD Astronomy',
   },
   arjun: {
     name: 'Arjun Bose',
@@ -357,7 +357,7 @@ const LETTERS = {
       'Many young engineers arrive with a theoretical enthusiasm for EV powertrains, but freeze when asked to bridge the gap between textbook electrochemistry and the physical reality of a live pack. Anshul does not have that problem; he thrives in the grind of experimentation. During his time in the lab, he worked across a massive operational envelope, validating packs for 2-wheelers, 4-wheelers, grid-scale inverters, and high-performance drones. This required him to fluidly navigate the constraints of both LFP and NMC chemistries, adapting to the vastly different thermal and packaging requirements of cylindrical versus prismatic cells, and evaluating enclosures ranging from standard Aluminium to lightweight Carbon Fiber. A defining example of his capability was his work on a 600V battery pack designed specifically for a UAV glider with Vertical Take-Off and Landing (VTOL). Designing and validating a pack for VTOL requires accommodating brutal, high-discharge operational loads where the margin for thermal runaway is practically zero. Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing. Evaluating his work required strict adherence to rigorous ISA and SAE frameworks. When a test profile failed or a thermal boundary was approached, he didn\u2019t simply log the error and wait for instructions. He possesses a relentless drive to push past barriers. I frequently found him in the lab late into the night, iterating on his scripts, refining the test parameters, and running the cycles again until the data aligned with the physical reality of the hardware.',
       'Beyond raw cell testing, Anshul possesses a deep passion and tangible skill for the brains of the system. He is highly adept at getting into the weeds of Battery Management Systems, whether he is navigating the complexities of OrionBMS or customizing open-source foxBMS firmware. He understands that software must perfectly map to the physical limits of the chemistry, and he approaches BMS tuning with the same rigorous, first-principles mindset he applies to hardware testing. Where his ambition occasionally outpaces him is his desire to solve every system variable at once\u2014a natural byproduct of his multi-headed approach to problems. However, this is exactly what experience building real products solves. He has the temperament to take feedback perfectly, the willingness to start over when a line of attack is dead, and the grit to work incredibly hard. Anshul is a rare talent who isn\u2019t afraid to get his hands dirty to prove his ideas. He would be a distinct asset to your program.',
     ],
-    sig: 'Arjun Bose · Lead Battery Testing & Validation Engineer, Pravaig Energy · B.Tech Mechanical Engineering · EGMP, IIM Bangalore',
+    sig: 'Arjun Bose · B.Tech Mechanical Engineering · EGMP, IIM Bangalore',
   },
 };
 
