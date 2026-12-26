@@ -28,7 +28,7 @@
   /* the field is budgeted, not fixed: a phone draws and integrates a third of
      what a laptop does, because that is all a phone can carry at sixty */
   const LOOSE = wide ? 300 : 96;           /* particles that are only field */
-  const FORM = wide ? 780 : (coarse || small ? 170 : 380);
+  const FORM = wide ? 780 : (coarse || small ? 240 : 420);
   const MAX = LOOSE + FORM;
   const PULL = wide ? 0.055 : 0.05;        /* formation stiffness */
   const WELL_K = 0.16;                     /* how fast the well travels */
@@ -53,14 +53,16 @@
 
   const MOTIF = {
     aimc() {
+      /* rows and columns crossing, with a device sitting at every crossing:
+         the crossings are the densest part, because that is where the work is */
       const out = [];
-      const cols = 6, rows = 5;
-      for (let i = 0; i < cols; i++) {
-        const x = 0.08 + (0.84 * i) / (cols - 1);
-        out.push(...line(x, 0.12, x, 0.88, 16));
-        for (let j = 0; j < rows; j++) out.push(...ring(x, 0.12 + (0.76 * j) / (rows - 1), 0.014, 6));
-      }
-      for (let j = 0; j < rows; j++) out.push(...line(0.08, 0.12 + (0.76 * j) / (rows - 1), 0.92, 0.12 + (0.76 * j) / (rows - 1), 22));
+      const cols = 4, rows = 3, x0 = 0.06, x1 = 0.94, y0 = 0.14, y1 = 0.86;
+      const xs = [], ys = [];
+      for (let i = 0; i < cols; i++) xs.push(x0 + ((x1 - x0) * i) / (cols - 1));
+      for (let j = 0; j < rows; j++) ys.push(y0 + ((y1 - y0) * j) / (rows - 1));
+      xs.forEach((x) => out.push(...line(x, y0, x, y1, 18)));
+      ys.forEach((y) => out.push(...line(x0, y, x1, y, 34)));
+      xs.forEach((x) => ys.forEach((y) => out.push(...ring(x, y, 0.02, 5))));
       return out;
     },
     evtol() {
@@ -286,8 +288,12 @@
       p.px = p.ox; p.py = p.oy;
       if (i < n) {
         p.form = true;
-        p.ox = (pts[i % np][0] - 0.5) * b.w;
-        p.oy = (pts[i % np][1] - 0.5) * b.h;
+        /* the shape is sampled evenly, not from the top: a glyph has more points
+           than a phone has particles, and taking the first n of them would draw
+           the first third of the drawing and nothing else */
+        const q = np <= n ? i % np : Math.floor((i * np) / n);
+        p.ox = (pts[q][0] - 0.5) * b.w;
+        p.oy = (pts[q][1] - 0.5) * b.h;
       } else {
         p.form = false;
         p.ox = 0; p.oy = 0;

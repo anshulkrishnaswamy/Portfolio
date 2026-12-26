@@ -596,6 +596,31 @@ window.addEventListener('keydown', (e) => {
   window.addEventListener('scroll', read, { passive: true });
 })();
 
+/* the opening screen leaves rather than being clipped: as it goes, the name and
+   the degree block dissolve, so no orphan line of type is left sitting against
+   the top edge while the first project is being read. */
+(function heroOut() {
+  const hero = document.querySelector('.hero');
+  const wrap = hero && hero.querySelector('.wrap');
+  if (!wrap) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let h = 0, last = -1;
+  const measure = () => { h = hero.offsetHeight; };
+  measure();
+  window.addEventListener('resize', measure, { passive: true });
+  const read = () => {
+    const y = window.scrollY;
+    let v = (y > 0 && h) ? Math.min(1, Math.max(0, (y - h * 0.45) / (h * 0.42))) : 0;
+    v = Math.round(v * 40) / 40;
+    if (v === last) return;
+    last = v;
+    wrap.style.opacity = String(1 - v);
+    wrap.style.transform = (v && !calm.matches) ? `translate3d(0,${(-v * 18).toFixed(1)}px,0)` : '';
+  };
+  read();
+  window.addEventListener('scroll', read, { passive: true });
+})();
+
 /* ---------------------------------------------------------------- hero skin */
 /* A polished black surface across the first screen that conceals a real
    photograph and gives it up only where the pointer has been: a soft dab that
