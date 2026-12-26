@@ -249,6 +249,14 @@
       if (x + w > W - 26) x = W - 26 - w;
       return { x, y: r.top + r.height / 2 - h / 2, w, h };
     }
+    if (coarse) {
+      /* on a phone the glyph takes the top right corner of its section, in the
+         air above the heading, where it never lands on a title or a paragraph */
+      const bw = 150, bh = 74;
+      const sec = el.closest('section[id]');
+      const top = sec ? sec.getBoundingClientRect().top : r.top;
+      return { x: W - bw - 12, y: top + 22, w: bw, h: bh };
+    }
     const bw = Math.min(250, W - 88);
     return { x: (W - bw) / 2, y: r.top + r.height / 2 - (bw * 0.46) / 2, w: bw, h: bw * 0.46 };
   }
@@ -432,25 +440,24 @@
   window.addEventListener('pointercancel', release, { passive: true });
   window.addEventListener('blur', release);
 
-  /* touch has no hover, so it gets its own way in: a tap on the page itself
-     gathers the dust into the glyph of the section you are looking at. Taps
-     that belong to a link, a card or the menu are left alone. */
-  if (coarse) {
-    let dx0 = 0, dy0 = 0, t0 = 0;
-    window.addEventListener('pointerdown', (e) => { dx0 = e.clientX; dy0 = e.clientY; t0 = performance.now(); }, { passive: true });
-    window.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.clientX - dx0, e.clientY - dy0) > 12) return;
-      if (performance.now() - t0 > 600) return;
-      if (e.target.closest && e.target.closest('a, button, [role="button"], .stand')) return;
-      let best = null, bestD = 1e9;
-      document.querySelectorAll('section[id] .title-link').forEach((el) => {
-        const r = el.getBoundingClientRect();
+  /* touch has no hover, so the page hands the dust its own cue: as a section
+     reaches the middle of the screen it becomes the mark, and the field gathers
+     into that section's glyph. One state change per section, not a scroll-linked
+     animation: the well springs there on its own and the page is not driving it. */
+  if (coarse && 'IntersectionObserver' in window) {
+    let seen = null;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const link = en.target.querySelector('.title-link');
+        if (!link || seen === link) return;
+        const r = link.getBoundingClientRect();
         if (r.bottom < 0 || r.top > H) return;
-        const d = Math.abs(r.top + r.height / 2 - H * 0.5);
-        if (d < bestD) { bestD = d; best = el; }
+        seen = link;
+        if (link.__dustStep) link.__dustStep(true);
       });
-      if (best && best.__dustStep) best.__dustStep(true);
-    }, { passive: true });
+    }, { rootMargin: '-42% 0px -42% 0px', threshold: 0 });
+    document.querySelectorAll('section[id]').forEach((sec) => io.observe(sec));
   }
 
   function bind(el, list, n, kind) {
@@ -499,7 +506,7 @@
     bind(a, marks, Math.min(FORM, 460), 'word');
   });
 
-  if (location.search.includes('dustdebug')) window.__dust = { P, well, get cur() { return cur; }, get box() { return box; }, mark: (sel) => { const el = document.querySelector(sel); if (el && el.__dustStep) { el.__dustStep(true); return 1; } return 0; } };
+  if (location.search.includes('dustdebug')) window.__dust = { P, well, get cur() { return cur; }, get box() { return box; }, log: [], mark: (sel) => { const el = document.querySelector(sel); if (el && el.__dustStep) { el.__dustStep(true); return 1; } return 0; } };
 
   fit();
   let rt = 0;
