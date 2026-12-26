@@ -770,7 +770,9 @@ footer a { color: var(--ink); text-decoration: none; }
   align-items: center;
   justify-content: flex-start;
   gap: 7px;
-  width: 100%;
+  /* the link is the word, not the row: a hit area and a focus ring that run the
+     full width of the footer would open GitHub from a click a metre away */
+  width: fit-content;
   padding: var(--s2) 0;
   color: var(--ink);
   text-decoration: underline;
@@ -784,6 +786,10 @@ footer a { color: var(--ink); text-decoration: none; }
 }
 .foot-row a:hover, .foot-row a:focus-visible { text-decoration-color: currentColor; }
 .foot-row a::after { content: none; }
+@media (max-width: 640px) {
+  /* on a phone the whole row is the target, which is the forgiving way round */
+  .foot-row a { width: 100%; }
+}
 .credit { margin-top: 34px; font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: 0.04em; color: var(--dim); }
 
 /* ---------------------------------------------------------------- figures */
