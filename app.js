@@ -825,8 +825,12 @@ window.addEventListener('keydown', (e) => {
   /* the concealed photograph is a swap, not a fixture: one real NASA frame
      per option, each public domain, each credited in assets/CREDITS.md. The
      surface, the falloff and the cost are identical whichever is chosen. */
+  /* a phone composites this surface at one device pixel per CSS pixel, so the full
+     frame carries four times the pixels it can ever show. The smaller encode is the
+     same picture, same grade, at the size it is drawn, and it is a quarter of the
+     bytes on a connection where the whole page is under a megabyte. */
   const SKINS = {
-    rocket: './assets/hero-rocket.jpg',
+    rocket: fine ? './assets/hero-rocket.jpg' : './assets/hero-rocket-800.jpg',
     sun: './assets/hero-sun.jpg',
     earth: './assets/hero-earth.jpg',
   };

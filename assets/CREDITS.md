@@ -76,6 +76,9 @@ identical whichever is chosen, so the swap is a one-line change.
     No attribution required; credited here and in the footer for provenance.
   - Changes: 1920 px copy, centre crop to 1600 x 1000 with the plume held on the middle
     line, brightness 0.96, contrast 1.08, colour 0.95, JPEG q84.
+  - `hero-rocket-800.jpg` is the same frame and grade at 800 x 500, served to touch
+    devices, which composite the surface at one device pixel per CSS pixel. It is
+    49 KB against 222 KB and draws identically at that density.
   - The NASA alternative, if this frame ever needs replacing: "A person viewing Raptor
     Vacuum", NASA, public domain,
     https://commons.wikimedia.org/wiki/File:A_person_viewing_Raptor_Vacuum.jpg
