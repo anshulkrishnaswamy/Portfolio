@@ -191,7 +191,8 @@
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* drawn in device pixels, so a dust grain is a crisp square at any density */
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     scatter();
   }
 
@@ -305,7 +306,7 @@
     const dt = last ? Math.min(48, now - last) : 16;
     last = now;
     const t = now / 1000;
-    ctx.clearRect(0, 0, W, H);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (morphing) {
       if (now - morphFrom > MORPH) morphing = false;
@@ -386,7 +387,8 @@
           if (p.a < 0.02 || (p.warm ? 1 : 0) !== pass) continue;
           const bi = p.a >= 0.9375 ? 7 : (p.a * 8) | 0;
           if (bi !== b) continue;
-          ctx.fillRect(p.x, p.y, p.s, p.s);
+          const sz = Math.max(1, Math.round((p.form ? 1.6 : p.s) * dpr));
+          ctx.fillRect(Math.round(p.x * dpr), Math.round(p.y * dpr), sz, sz);
         }
       }
     }
