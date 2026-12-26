@@ -311,13 +311,13 @@ const MENTORS = [
   {
     id: 'srikar',
     name: 'Srikar Srinath',
-    cred: 'Research guide · Staff Applied Research Scientist in AI, Xero Inc. BS Electrical Engineering, MIT; MS, PhD Astronomy.',
+    cred: 'Research guide · Staff Applied Research Scientist in AI, Xero Inc. · BS Electrical Engineering, MIT; MS, PhD Astronomy.',
     excerpt: 'His motivating premise was right, and it is the premise that matters for systems research generally: data movement, not arithmetic, dominates the energy budget of modern inference.',
   },
   {
     id: 'arjun',
     name: 'Arjun Bose',
-    cred: 'Manager, battery lab · Lead Battery Testing & Validation Engineer, Pravaig Energy. B.Tech Mechanical, EGMP IIM Bangalore.',
+    cred: 'Manager, battery lab · Lead Battery Testing & Validation Engineer, Pravaig Energy · B.Tech Mechanical, EGMP IIM Bangalore.',
     excerpt: 'Anshul took the initiative to write the custom scripts for the Charge/Discharge Cycle (CDC) testing.',
   },
   {
