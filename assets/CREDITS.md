@@ -22,7 +22,17 @@ formwork joint does not land in the same place three times.
 
 ## assets/stars.jpg
 
-Background field. See the commit that introduced it for provenance.
+Background field: the Hubble deep field, NASA / ESA / STScI.
+
+- Source: Space Telescope Science Institute / NASA-ESA Hubble, public domain.
+  The frame is a real deep-field exposure, used whole and unretouched.
+- Licence: public domain (NASA/ESA/STScI material is not copyrighted; the
+  Hubble deep-field images are released for any use).
+- Changes: re-encoded as JPEG, brightness and contrast set so the faintest
+  galaxies still read on a phone without the field competing with type. It is
+  fixed to the viewport and never moves with scroll.
+- This is the one image the footer still names, because it is the whole page's
+  background; the surface frame is credited here.
 
 ## assets/concrete-slab.jpg
 

@@ -793,7 +793,7 @@ footer a { color: var(--ink); text-decoration: none; }
   /* on a phone the whole row is the target, which is the forgiving way round */
   .foot-row a { width: 100%; }
 }
-.credit { margin-top: 34px; font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: 0.04em; color: var(--dim); }
+.credit { margin-top: 34px; font-size: var(--fs-label); font-weight: var(--w-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--dim); }
 
 /* ---------------------------------------------------------------- figures */
 .results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s6); }

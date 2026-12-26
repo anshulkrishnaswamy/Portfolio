@@ -760,10 +760,12 @@ window.addEventListener('keydown', (e) => {
         const wide = dw >= W * 0.62 && dh >= H * 0.62;
         if (wide) {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          /* 'copy' replaces what is under the blit, so the clear is folded into it */
+          ctx.globalCompositeOperation = 'copy';
           ctx.globalAlpha = 0.96;
           ctx.drawImage(photo, 0, 0);
           ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
           ctx.globalCompositeOperation = 'destination-in';
           ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
           ctx.globalCompositeOperation = 'source-over';
@@ -806,7 +808,10 @@ window.addEventListener('keydown', (e) => {
     life = fine ? 88 : 64;
     if (!raf) raf = requestAnimationFrame(frame);
   }, { passive: true });
-  host.addEventListener('pointerleave', () => { target = null; sm = null; last = null; }, { passive: true });
+  const release = () => { target = null; sm = null; last = null; };
+  host.addEventListener('pointerleave', release, { passive: true });
+  host.addEventListener('pointerup', release, { passive: true });
+  host.addEventListener('pointercancel', release, { passive: true });
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0 }).observe(canvas);

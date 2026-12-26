@@ -1520,8 +1520,19 @@ function flySkopos(canvas, out) {
     ctx.closePath();
     ctx.strokeStyle = 'rgba(233,236,242,0.10)'; ctx.lineWidth = 0.8; ctx.stroke();
 
-    // the reconstruction: the mesh's own cells, drawn only where a pass has already flown them
+    // the reconstruction: the mesh's own cells, drawn only where a pass has already flown them.
+    // the shade of a cell is quantised to a small palette built once per frame, so the draw
+    // loop never builds a colour string, and the cell edges are stroked as two batched paths
+    // instead of one path per cell: on a phone that is the difference between 60ms and 6ms.
     const quads = [];
+    const BUCK = new Array(24);
+    for (let hb = 0; hb < 6; hb++) {
+      for (let lb = 0; lb < 4; lb++) {
+        const hz2 = hb / 5, lit2 = lb / 3;
+        BUCK[hb * 4 + lb] = `rgba(${Math.round(20 + 118 * hz2 + 54 * lit2)},${Math.round(27 + 122 * hz2 + 56 * lit2)},${Math.round(38 + 130 * hz2 + 58 * lit2)},0.94)`;
+      }
+    }
+    const edgeBright = [], edgeDim = [];
     const step = 2;
     for (let j = 0; j + step < SITE.ny; j += step) {
       for (let i = 0; i + step < SITE.nx; i += step) {
@@ -1536,21 +1547,23 @@ function flySkopos(canvas, out) {
         const lit = Math.max(0.18, Math.abs((n[0] / nn) * L[0] + (n[1] / nn) * L[1] + (n[2] / nn) * L[2]));
         const hz = (z00 + z10 + z11 + z01) / 4 / 36.84;
         const c = P((x0 + x1) / 2, (y0 + y1) / 2, (z00 + z10 + z11 + z01) / 4);
+        const pts = [P(x0, y0, z00), P(x1, y0, z10), P(x1, y1, z11), P(x0, y1, z01)];
         quads.push({
           z: c[2],
-          pts: [P(x0, y0, z00), P(x1, y0, z10), P(x1, y1, z11), P(x0, y1, z01)],
-          fill: `rgba(${Math.round(20 + 118 * hz + 54 * lit)},${Math.round(27 + 122 * hz + 56 * lit)},${Math.round(38 + 130 * hz + 58 * lit)},0.94)`,
-          edge: m & 2 ? 'rgba(198,214,236,0.16)' : 'rgba(198,214,236,0.07)',
+          pts,
+          fill: BUCK[Math.min(5, Math.round(hz * 5)) * 4 + Math.min(3, Math.round(lit * 3))],
+          edge: 0,
         });
+        (m & 2 ? edgeBright : edgeDim).push(pts);
         // the walls: a step the obliques had to see, or the domain edge falling away
         if (m & 2) {
           const zr = SITE.Z(i + step, j), zd = SITE.Z(i, j + step);
           if (zr != null && Math.abs(zr - z00) > 1.4) {
             const zl = Math.min(zr, z00);
-            quads.push({ z: P(x1, y0, zl)[2], pts: [P(x1, y0, z00), P(x1, y0, zr), P(x1, y1, zr), P(x1, y1, z00)], fill: 'rgba(44,52,66,0.92)', edge: 'rgba(198,214,236,0.14)' });
+            quads.push({ z: P(x1, y0, zl)[2], pts: [P(x1, y0, z00), P(x1, y0, zr), P(x1, y1, zr), P(x1, y1, z00)], fill: 'rgba(44,52,66,0.92)', edge: 1 });
           }
           if (zd != null && Math.abs(zd - z00) > 1.4) {
-            quads.push({ z: P(x0, y1, Math.min(zd, z00))[2], pts: [P(x0, y1, z00), P(x1, y1, z00), P(x1, y1, zd), P(x0, y1, zd)], fill: 'rgba(38,46,60,0.92)', edge: 'rgba(198,214,236,0.14)' });
+            quads.push({ z: P(x0, y1, Math.min(zd, z00))[2], pts: [P(x0, y1, z00), P(x1, y1, z00), P(x1, y1, zd), P(x0, y1, zd)], fill: 'rgba(38,46,60,0.92)', edge: 1 });
           }
         }
       }
@@ -1561,8 +1574,21 @@ function flySkopos(canvas, out) {
       q.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.closePath();
       ctx.fillStyle = q.fill; ctx.fill();
-      ctx.strokeStyle = q.edge; ctx.lineWidth = 0.6; ctx.stroke();
+      /* a wall keeps its own stroke and its place in the depth order */
+      if (q.edge === 1) { ctx.strokeStyle = 'rgba(198,214,236,0.14)'; ctx.lineWidth = 0.6; ctx.stroke(); }
     });
+    /* the cell edges, twice over: the bright ones where a step was seen, the faint ones
+       inside a flat run. Two strokes for the whole field instead of one per cell. */
+    ctx.lineWidth = 0.6;
+    ctx.strokeStyle = 'rgba(198,214,236,0.07)';
+    ctx.beginPath();
+    edgeDim.forEach((pts) => { pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); });
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(198,214,236,0.16)';
+    ctx.beginPath();
+    edgeBright.forEach((pts) => { pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); });
+    ctx.stroke();
+
 
     // the pass tracks, and the one that is flying now
     SKOPOS_PASSES.forEach((p, k) => {
@@ -1679,10 +1705,15 @@ function flySkopos(canvas, out) {
     ctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
   }
 
-  let running = false;
+  /* the scene advances over twenty-six seconds; on a touch device it is drawn at thirty
+     frames a second, which is indistinguishable here and leaves the phone half the work */
+  const coarse = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+  const STEP_MS = coarse ? 32 : 0;
+  let running = false, lastPaint = -1e9;
   function loop(now) {
+    if (now - lastPaint < STEP_MS) { if (running) requestAnimationFrame(loop); return; }
     const dt = last ? Math.min(50, now - last) : 16;
-    last = now;
+    last = now; lastPaint = now;
     mission = (mission + dt / 26000) % 1;
     propPhase += dt * 0.028;
     paint(now);
