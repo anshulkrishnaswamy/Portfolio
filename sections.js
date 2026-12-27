@@ -2593,11 +2593,12 @@ const MESH = [
       const cx = b.x + ((u0 + u1) / 2) * b.w;
       const mid = (u0 + u1) / 2;
       const py = b.y + b.h - missionPower(mid) * b.h;
-      if (!mob) {
-        ctx.strokeStyle = hair(0.2); ctx.beginPath();
-        ctx.moveTo(cx, b.y + b.h + 6); ctx.lineTo(cx, b.y + b.h + 12); ctx.stroke();
-      }
-      lab(ctx, mob ? name.split(' ')[0] : name, cx, b.y + b.h + (mob ? 20 : 26), 0.34, 'center', mob ? 7 : 9);
+      ctx.strokeStyle = hair(mob ? 0.16 : 0.2); ctx.beginPath();
+      ctx.moveTo(cx, b.y + b.h + (mob ? 4 : 6)); ctx.lineTo(cx, b.y + b.h + (mob ? 11 : 12)); ctx.stroke();
+      /* five phase names in 324 units leave the first pair touching on a phone,
+         so on a phone they take alternate rows under their own tick */
+      const row = mob ? (i % 2) * 11 : 0;
+      lab(ctx, mob ? name.split(' ')[0] : name, cx, b.y + b.h + (mob ? 22 : 26) + row, 0.34, 'center', mob ? 7 : 9);
       void py;
     });
     trace(ctx, b, null, missionPower, 0.82);
@@ -2616,9 +2617,14 @@ const MESH = [
       const x = b.x + u * b.w, y = b.y + b.h - missionPower(u) * b.h;
       lab(ctx, txt, x, y + dy, 0.44, 'center', mob ? 7 : 9);
     };
-    note(0.05, mob ? 'hover' : 'hover · induced power over the disc', -18);
-    note(0.42, mob ? 'cruise' : 'cruise · lift off the wing', -16);
-    note(0.83, mob ? 'landing hover' : 'landing hover · lighter pack, lower peak', 22);
+    /* on a phone the phase row under the axis already names all five phases, so
+       the interior notes only repeated it, and the first one sat in the gap
+       between the axis label and the frame where it read as part of the label */
+    if (!mob) {
+      note(0.05, 'hover · induced power over the disc', -18);
+      note(0.42, 'cruise · lift off the wing', -16);
+      note(0.83, 'landing hover · lighter pack, lower peak', 22);
+    }
   }
 
   /* ------------------------------------------------------ 2 · CDC script */
