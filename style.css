@@ -528,6 +528,9 @@ html.is-ready .plate canvas { opacity: 1; }
   overflow-wrap: anywhere;
 }
 .plate-bar b { color: var(--ink); font-weight: var(--w-label); }
+/* plates stack flush, but copy that follows one needs air, or the paragraph
+   butts the caption bar and reads as part of the plate */
+.plate + .lede { margin-top: var(--s5); }
 .plate.space { background: transparent; background-image: none; box-shadow: none; }
 .plate.space canvas { background: transparent; cursor: grab; }
 .plate.space canvas:active { cursor: grabbing; }
