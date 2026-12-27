@@ -531,6 +531,13 @@ html.is-ready .plate canvas { opacity: 1; }
 /* plates stack flush, but copy that follows one needs air, or the paragraph
    butts the caption bar and reads as part of the plate */
 .plate + .lede { margin-top: var(--s5); }
+/* a readout sits between a plate and whatever follows it, so the same rule has
+   to reach past it: an empty readout is zero height, and the paragraph after
+   one was landing flush on the plate's caption bar. */
+.readout + .lede { margin-top: var(--s5); }
+/* an open readout is a slab with its own edges; the plate under it needs air.
+   Empty, it stays invisible and the plates stack flush as they do elsewhere. */
+.readout:not(.is-empty) + .plate { margin-top: var(--s5); }
 .plate.space { background: transparent; background-image: none; box-shadow: none; }
 .plate.space canvas { background: transparent; cursor: grab; }
 .plate.space canvas:active { cursor: grabbing; }
