@@ -739,6 +739,9 @@ html.is-ready .plate canvas { opacity: 1; }
   mask-image: linear-gradient(to bottom, hsl(0 0% 0% / 0) 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bot)), hsl(0 0% 0% / 0) 100%);
   padding: 34px 36px 30px;
   border: 0;
+  /* a letter that runs past the card ends at the card: the page behind it must not
+     pick the gesture up when the reader keeps pulling */
+  overscroll-behavior: contain;
   /* a letter runs longer than the card on a phone, and a sentence cut off at a
      hard edge reads as a mistake. These are scroll shadows: the card's own
      colour falling away at whichever edge still has something behind it, so the
