@@ -818,19 +818,29 @@ window.addEventListener('keydown', (e) => {
   const host = canvas.parentElement;
   /* one raw sample per event: the easing and the spacing happen in the frame,
      where they can be counted in time rather than in events */
-  host.addEventListener('pointermove', (e) => {
+  const sample = (clientX, clientY) => {
     if (!photo || !visible) return;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const x = clientX - rect.left, y = clientY - rect.top;
     if (x < -120 || y < -120 || x > rect.width + 120 || y > rect.height + 120) return;
     target = { x, y };
     life = fine ? 88 : 64;
     if (!raf) raf = requestAnimationFrame(frame);
-  }, { passive: true });
+  };
+  host.addEventListener('pointermove', (e) => sample(e.clientX, e.clientY), { passive: true });
+  /* a finger is a pointer too, but the browser withholds pointer events while it
+     decides whether a gesture is a scroll, so on a phone the surface never came up.
+     The touch stream is passive: the page scrolls under the hand as it always did,
+     and the surface opens where the finger has been. */
+  const touch = (e) => { const t = e.touches && e.touches[0]; if (t) sample(t.clientX, t.clientY); };
+  host.addEventListener('touchstart', touch, { passive: true });
+  host.addEventListener('touchmove', touch, { passive: true });
   const release = () => { target = null; sm = null; last = null; };
   host.addEventListener('pointerleave', release, { passive: true });
   host.addEventListener('pointerup', release, { passive: true });
   host.addEventListener('pointercancel', release, { passive: true });
+  host.addEventListener('touchend', release, { passive: true });
+  host.addEventListener('touchcancel', release, { passive: true });
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
@@ -856,7 +866,16 @@ window.addEventListener('keydown', (e) => {
   const pick = (new URLSearchParams(location.search).get('skin') || 'rocket').toLowerCase();
   const img = new Image();
   img.decoding = 'async';
-  img.addEventListener('load', () => { source = img; if (fit()) prepare(img); }, { once: true });
+  /* a cached frame can land before the canvas has been measured, and then there is
+     nothing to paint into: wait for the canvas to have a size rather than lose the
+     surface for the rest of the visit */
+  img.addEventListener('load', () => {
+    source = img;
+    if (fit()) { prepare(img); return; }
+    if (!('ResizeObserver' in window)) return;
+    const ro = new ResizeObserver(() => { if (fit()) { prepare(img); ro.disconnect(); } });
+    ro.observe(canvas);
+  }, { once: true });
   img.src = SKINS[pick] || SKINS.rocket;
 })();
 
