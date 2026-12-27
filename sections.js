@@ -2172,8 +2172,15 @@ const MESH = [
   }
 
   function plotDots(fig, spec) {
-    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': spec.aria });
     const x0 = L, x1 = W - R, y0 = T, y1 = H - B;
+    const n = spec.cats.length, step = (x1 - x0) / n;
+    /* six variants in a 200 unit plot area leave 33 units a label, and the long
+       ones ran into their neighbours at every screen size. Where a label is
+       wider than its slot the row is set in two lines, which costs the plot a
+       few units of height rather than a word */
+    const wrap = Math.max(...spec.cats.map((c) => c.length)) * 9 * 0.56 > step * 0.9;
+    const HH = wrap ? 210 : H;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${HH}`, role: 'img', 'aria-label': spec.aria });
     const sy = scale(spec.y, y0, y1, true);
     svg.appendChild(el('rect', { x: x0 - 10, y: y0 - 8, width: (x1 - x0) + 18, height: (y1 - y0) + 16, fill: 'rgba(6,8,13,0.72)', stroke: ink(0.07), 'stroke-width': 1 }));
     const tickFont = { 'font-size': 9, fill: ink(0.80), 'font-family': '"GT America", system-ui, sans-serif', 'font-weight': 500, 'letter-spacing': '0.04em' };
@@ -2185,12 +2192,21 @@ const MESH = [
     svg.appendChild(el('line', { x1: x0, x2: x1, y1: y1, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
     svg.appendChild(el('line', { x1: x0, x2: x0, y1: y0, y2: y1, stroke: ink(0.22), 'stroke-width': 1 }));
     svg.appendChild(el('text', { x: 20, y: (y0 + y1) / 2, 'text-anchor': 'middle', ...tickFont, fill: ink(0.86), 'letter-spacing': '0.1em', transform: `rotate(-90 20 ${(y0 + y1) / 2})` }, spec.y.label));
-    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: H - 6, 'text-anchor': 'middle', ...tickFont, fill: ink(0.86), 'letter-spacing': '0.1em' }, spec.x.label));
-    const n = spec.cats.length, step = (x1 - x0) / n;
+    svg.appendChild(el('text', { x: (x0 + x1) / 2, y: HH - 6, 'text-anchor': 'middle', ...tickFont, fill: ink(0.86), 'letter-spacing': '0.1em' }, spec.x.label));
+    const splitCat = (c) => {
+      if (!wrap) return [c];
+      const sp = c.indexOf(' ');
+      if (sp > 0) return [c.slice(0, sp), c.slice(sp + 1)];
+      const pl = c.lastIndexOf('+');
+      if (pl > 0) return [c.slice(0, pl), c.slice(pl)];
+      return [c];
+    };
     spec.cats.forEach((c, i) => {
       const cx = x0 + step * (i + 0.5);
       svg.appendChild(el('line', { x1: cx, x2: cx, y1: y0, y2: y1, stroke: ink(0.03), 'stroke-width': 1 }));
-      svg.appendChild(el('text', { x: cx, y: y1 + 13, 'text-anchor': 'middle', ...tickFont }, c));
+      splitCat(c).forEach((ln, li) => {
+        svg.appendChild(el('text', { x: cx, y: y1 + 13 + li * 9, 'text-anchor': 'middle', ...tickFont }, ln));
+      });
     });
     spec.series.forEach((s2, si) => {
       const off = spec.series.length > 1 ? (si === 0 ? -step * 0.13 : step * 0.13) : 0;
