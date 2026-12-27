@@ -1835,82 +1835,126 @@ const AIMCX = {
 function animateAimc(canvas, out) {
   const ctx = canvas.getContext('2d');
   const mono = (px) => `500 ${px}px "GT America", system-ui, sans-serif`;
+  /* the lettering goes to whichever layer is being painted: the still scene or
+     the live overlay */
+  let tgt = ctx;
   const lab = (txt, x, y, a = 0.8, align = 'left', px = 10) => {
-    ctx.fillStyle = hair(a); ctx.font = mono(px); ctx.textAlign = align;
-    ctx.fillText(txt, x, y);
+    tgt.fillStyle = hair(a); tgt.font = mono(px); tgt.textAlign = align;
+    tgt.fillText(txt, x, y);
   };
-  let W = 1200, H = 672, anchors = [], t0 = 0;
+  let W = 1200, H = 672, anchors = [], t0 = 0, dpr = 1;
+  const scene = document.createElement('canvas');
+  const sctx = scene.getContext('2d');
+  let sceneKey = '', geo = null;
 
   function size() {
     const r = canvas.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
     if (!w || !h) return false;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    W = canvas.width; H = canvas.height;
+    dpr = Math.min(1.5, Math.max(1, Math.round((window.devicePixelRatio || 1) * 10) / 10));
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+    W = w; H = h;
     return true;
   }
 
-  function stack(cx, w, top, st, phase, small) {
-    const hTop = H * (small ? 0.10 : 0.15), hOx = H * (small ? 0.24 : 0.46), hBot = H * (small ? 0.10 : 0.15), hSub = H * 0.028;
-    const x0 = cx - w / 2, x1 = cx + w / 2;
-    // substrate
-    ctx.fillStyle = 'rgba(120,132,150,0.12)';
-    ctx.fillRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
-    ctx.strokeStyle = hair(0.24); ctx.lineWidth = 1;
-    ctx.strokeRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
-    // oxide
-    ctx.fillStyle = 'rgba(70,86,110,0.20)';
-    ctx.fillRect(x0, top + hTop, w, hOx);
-    ctx.strokeStyle = hair(0.34); ctx.strokeRect(x0, top + hTop, w, hOx);
-    // electrodes
-    ctx.fillStyle = 'rgba(168,182,204,0.34)';
-    ctx.fillRect(x0, top, w, hTop);
-    ctx.strokeStyle = hair(0.55); ctx.strokeRect(x0, top, w, hTop);
-    ctx.fillStyle = 'rgba(168,182,204,0.34)';
-    ctx.fillRect(x0, top + hTop + hOx, w, hBot);
-    ctx.strokeRect(x0, top + hTop + hOx, w, hBot);
-    // leads with travelling current
-    const yTop = top + hTop / 2, yBot = top + hTop + hOx + hBot / 2;
-    ctx.strokeStyle = hair(0.30); ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(x0 - 62, yTop); ctx.lineTo(x0, yTop); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x1, yBot); ctx.lineTo(x1 + 62, yBot); ctx.stroke();
-    ctx.setLineDash([5, 9]);
-    ctx.lineDashOffset = -st * 60;
-    ctx.strokeStyle = 'rgba(150,200,245,0.75)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(x0 - 62, yTop); ctx.lineTo(x0, yTop); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x1, yBot); ctx.lineTo(x1 + 62, yBot); ctx.stroke();
-    ctx.setLineDash([]); ctx.lineDashOffset = 0;
-    // filament: dots from the bottom electrode up; a gap at the top when partly set
-    const n = 11;
-    const fill = 0.15 + 0.85 * st;
-    const oxTop = top + hTop, oxBot = top + hTop + hOx;
-    for (let i = 0; i < n; i++) {
-      const f = i / (n - 1);
-      const y = oxBot - f * (oxBot - oxTop) * fill;
-      const r = 2.6 + 1.4 * Math.sin(f * Math.PI);
-      ctx.beginPath(); ctx.arc(cx, y, r, 0, 7);
-      ctx.fillStyle = `rgba(196,222,255,${0.30 + 0.55 * st})`; ctx.fill();
-    }
-    if (fill < 0.98) {
-      const gapY = oxBot - fill * (oxBot - oxTop);
-      ctx.strokeStyle = hair(0.22); ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, gapY); ctx.lineTo(cx, oxTop + 2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    return { x0, x1, top, yTop, yBot, oxTop, oxBot, cx };
+  /* the still scene, at the canvas's own resolution, painted only when the
+     frame changes */
+  function paintScene() {
+    const key = W + 'x' + H + '@' + dpr;
+    if (key === sceneKey) return;
+    scene.width = canvas.width; scene.height = canvas.height;
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    geo = drawStatic(sctx, layout());
+    sceneKey = key;
   }
 
-  function draw(st) {
-    ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
+  /* The chip is a still drawing with three things moving on it: the two
+     filaments, the current on the leads, and the row the crossbar is reading.
+     It used to be redrawn whole, every frame, at one pixel per point. So it is
+     drawn in two layers instead: the scene once, then the moving parts over it.
+     That is what lets the scene sit at device resolution without costing the
+     animation its frame. */
+  function metrics() {
     const mob = W < 700;
     const w = mob ? W * 0.22 : W * 0.125;
     const top = mob ? H * 0.09 : H * 0.095;
     const cxA = mob ? W * 0.28 : W * 0.215;
     const cxB = mob ? W * 0.72 : W * 0.375;
-    const sA = 0.5 + 0.5 * Math.sin(st * 2.0);
-    const sB = 0.5 + 0.5 * Math.sin(st * 2.0 + Math.PI);
-    const A = stack(cxA, w, top, sA, st, mob);
-    const B = stack(cxB, w, top, sB, st, mob);
+    return { mob, w, top, cxA, cxB };
+  }
+
+  /* the parts of a stack that never move: substrate, oxide, electrodes, leads */
+  function stackBase(g, cx, w, top, small) {
+    const hTop = H * (small ? 0.10 : 0.15), hOx = H * (small ? 0.24 : 0.46), hBot = H * (small ? 0.10 : 0.15), hSub = H * 0.028;
+    const x0 = cx - w / 2, x1 = cx + w / 2;
+    g.fillStyle = 'rgba(120,132,150,0.12)';
+    g.fillRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
+    g.strokeStyle = hair(0.24); g.lineWidth = 1;
+    g.strokeRect(x0 - 10, top + hTop + hOx + hBot, w + 20, hSub);
+    g.fillStyle = 'rgba(70,86,110,0.20)';
+    g.fillRect(x0, top + hTop, w, hOx);
+    g.strokeStyle = hair(0.34); g.strokeRect(x0, top + hTop, w, hOx);
+    g.fillStyle = 'rgba(168,182,204,0.34)';
+    g.fillRect(x0, top, w, hTop);
+    g.strokeStyle = hair(0.55); g.strokeRect(x0, top, w, hTop);
+    g.fillStyle = 'rgba(168,182,204,0.34)';
+    g.fillRect(x0, top + hTop + hOx, w, hBot);
+    g.strokeRect(x0, top + hTop + hOx, w, hBot);
+    const yTop = top + hTop / 2, yBot = top + hTop + hOx + hBot / 2;
+    g.strokeStyle = hair(0.30); g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x0 - 62, yTop); g.lineTo(x0, yTop); g.stroke();
+    g.beginPath(); g.moveTo(x1, yBot); g.lineTo(x1 + 62, yBot); g.stroke();
+    return { x0, x1, top, yTop, yBot, oxTop: top + hTop, oxBot: top + hTop + hOx, cx };
+  }
+
+  /* what moves inside one stack: the current on the leads and the filament */
+  function stackLive(g, G, s) {
+    const { x0, x1, yTop, yBot, oxTop, oxBot, cx } = G;
+    g.setLineDash([5, 9]);
+    g.lineDashOffset = -s * 60;
+    g.strokeStyle = 'rgba(150,200,245,0.75)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(x0 - 62, yTop); g.lineTo(x0, yTop); g.stroke();
+    g.beginPath(); g.moveTo(x1, yBot); g.lineTo(x1 + 62, yBot); g.stroke();
+    g.setLineDash([]); g.lineDashOffset = 0;
+    const n = 11;
+    const fill = 0.15 + 0.85 * s;
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1);
+      const y = oxBot - f * (oxBot - oxTop) * fill;
+      const r = 2.6 + 1.4 * Math.sin(f * Math.PI);
+      g.beginPath(); g.arc(cx, y, r, 0, 7);
+      g.fillStyle = `rgba(196,222,255,${0.30 + 0.55 * s})`; g.fill();
+    }
+    if (fill < 0.98) {
+      const gapY = oxBot - fill * (oxBot - oxTop);
+      g.strokeStyle = hair(0.22); g.setLineDash([2, 4]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx, gapY); g.lineTo(cx, oxTop + 2); g.stroke();
+      g.setLineDash([]);
+    }
+  }
+
+  /* the geometry both layers need to agree on */
+  function layout() {
+    const M = metrics();
+    const { mob, w, top, cxA, cxB } = M;
+    const ax0 = mob ? W * 0.17 : W * 0.585, ax1 = mob ? W * 0.90 : W * 0.945;
+    const ay0 = mob ? H * 0.66 : H * 0.175, ay1 = mob ? H * 0.86 : H * 0.78;
+    const cols = 6, rows = 4;
+    const cw = (ax1 - ax0) / cols, ch = (ay1 - ay0) / rows;
+    const nx = mob ? W * 0.50 : W * 0.535;
+    /* the node sits under the bottom lead, whose centre is half an electrode
+       below the oxide: hTop + hOx + hBot / 2, then the gap the original used */
+    const ny = mob ? top + H * (0.10 + 0.24 + 0.05) + H * 0.075 : top + H * (0.15 + 0.46 + 0.075) + H * 0.062;
+    return { ...M, ax0, ax1, ay0, ay1, cols, rows, cw, ch, nx, ny, lastColX: ax0 + (cols - 1) * cw + cw / 2, firstRowY: ay0 + ch / 2 };
+  }
+
+  function drawStatic(g, K) {
+    tgt = g;
+    const { mob, w, top, cxA, cxB, nx, ny, ax0, ax1, ay0, ay1, cols, rows, cw, ch, lastColX, firstRowY } = K;
+    g.fillStyle = '#04060b'; g.fillRect(0, 0, W, H);
+    const A = stackBase(g, cxA, w, top, mob);
+    const B = stackBase(g, cxB, w, top, mob);
 
     const gy = mob ? A.top + H * 0.05 + 3 : A.top - 12;
     lab('G+', cxA, gy, mob ? 0.60 : 0.72, 'center', 11);
@@ -1926,80 +1970,36 @@ function animateAimc(canvas, out) {
     }
 
     // subtraction node
-    const nx = mob ? W * 0.50 : W * 0.535;
-    const ny = mob ? A.yBot + H * 0.075 : A.yBot + H * 0.062;
-    ctx.strokeStyle = hair(0.32); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(A.x1 + 62, A.yBot); ctx.lineTo(nx - 24, ny - 12); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(B.x1 + 62, B.yBot); ctx.lineTo(nx - 24, ny + 12); ctx.stroke();
-    ctx.beginPath(); ctx.arc(nx, ny, 22, 0, 7);
-    ctx.fillStyle = 'rgba(150,172,205,0.10)'; ctx.fill();
-    ctx.strokeStyle = hair(0.55); ctx.lineWidth = 1.3; ctx.stroke();
+    g.strokeStyle = hair(0.32); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(A.x1 + 62, A.yBot); g.lineTo(nx - 24, ny - 12); g.stroke();
+    g.beginPath(); g.moveTo(B.x1 + 62, B.yBot); g.lineTo(nx - 24, ny + 12); g.stroke();
+    g.beginPath(); g.arc(nx, ny, 22, 0, 7);
+    g.fillStyle = 'rgba(150,172,205,0.10)'; g.fill();
+    g.strokeStyle = hair(0.55); g.lineWidth = 1.3; g.stroke();
     lab('−', nx, ny + 6, 0.85, 'center', 18);
     lab('G+ − G−', nx, ny + (mob ? 38 : 42), 0.72, 'center', 11);
 
-    // crossbar: one device per crossing, one crossing magnified to show the pair it holds
-    const ax0 = mob ? W * 0.17 : W * 0.585, ax1 = mob ? W * 0.90 : W * 0.945;
-    const ay0 = mob ? H * 0.66 : H * 0.175, ay1 = mob ? H * 0.86 : H * 0.78;
-    const cols = 6, rows = 4;
-    const cw = (ax1 - ax0) / cols, ch = (ay1 - ay0) / rows;
-    const sweep = Math.floor(st * 1.6) % rows;
-    const magR = 1, magC = 3;
-    const lastColX = ax0 + (cols - 1) * cw + cw / 2;
-    const firstRowY = ay0 + ch / 2;
+    // crossbar rails, then the taps under every column
     for (let r = 0; r < rows; r++) {
-      const live = r === sweep;
       const y = ay0 + r * ch + ch / 2;
-      ctx.strokeStyle = live ? 'rgba(150,200,245,0.78)' : hair(0.22);
-      ctx.lineWidth = live ? 1.6 : 1;
-      ctx.beginPath(); ctx.moveTo(ax0 - 28, y); ctx.lineTo(lastColX, y); ctx.stroke();
+      g.strokeStyle = hair(0.22); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(ax0 - 28, y); g.lineTo(lastColX, y); g.stroke();
     }
     for (let c = 0; c < cols; c++) {
       const x = ax0 + c * cw + cw / 2;
-      ctx.strokeStyle = hair(0.22); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, firstRowY); ctx.lineTo(x, ay1); ctx.stroke();
-    }
-    for (let r = 0; r < rows; r++) {
-      const live = r === sweep;
-      for (let c = 0; c < cols; c++) {
-        if (r === magR && c === magC) continue;
-        const x = ax0 + c * cw + cw / 2, y = ay0 + r * ch + ch / 2;
-        const k = 0.18 + 0.44 * (live ? 1 : 0.4);
-        ctx.fillStyle = `rgba(168,196,232,${k})`;
-        ctx.fillRect(x - 4, y - 10, 8, 20);
-        ctx.strokeStyle = hair(live ? 0.42 : 0.20); ctx.lineWidth = 0.8;
-        ctx.strokeRect(x - 4, y - 10, 8, 20);
-      }
-    }
-    // the magnified crossing: the pair every stored weight is
-    {
-      const x = ax0 + magC * cw + cw / 2, y = ay0 + magR * ch + ch / 2;
-      const live = magR === sweep;
-      const R = Math.min(cw * 0.60, ch * 0.78);
-      ctx.fillStyle = '#04060b';
-      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-      ctx.strokeStyle = hair(0.34); ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-      ctx.setLineDash([]);
-      const bw = Math.min(R * 0.42, 15), bh = R * 1.05, gap = R * 0.36;
-      for (const dx of [-gap / 2 - bw / 2, gap / 2 + bw / 2]) {
-        ctx.fillStyle = `rgba(176,204,240,${live ? 0.70 : 0.50})`;
-        ctx.fillRect(x + dx - bw / 2, y - bh / 2, bw, bh);
-        ctx.strokeStyle = hair(live ? 0.55 : 0.36); ctx.lineWidth = 0.9;
-        ctx.strokeRect(x + dx - bw / 2, y - bh / 2, bw, bh);
-      }
-      lab('−', x, y + 3, 0.66, 'center', 10);
-      if (!mob) lab('EVERY STORED WEIGHT IS TWO DEVICES · G+ − G−', (ax0 + lastColX) / 2, ay0 - 22, 0.50, 'center', 9);
+      g.strokeStyle = hair(0.22); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, firstRowY); g.lineTo(x, ay1); g.stroke();
     }
     for (let c = 0; c < cols; c++) {
       const x = ax0 + c * cw + cw / 2;
-      ctx.strokeStyle = hair(0.26); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, ay1); ctx.lineTo(x, ay1 + (mob ? 12 : 16)); ctx.stroke();
+      g.strokeStyle = hair(0.26); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, ay1); g.lineTo(x, ay1 + (mob ? 12 : 16)); g.stroke();
       const t0y = ay1 + (mob ? 12 : 16);
-      ctx.beginPath();
-      ctx.moveTo(x - 6, t0y); ctx.lineTo(x + 6, t0y); ctx.lineTo(x, t0y + 11);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(150,172,205,0.22)'; ctx.fill();
-      ctx.strokeStyle = hair(0.40); ctx.stroke();
+      g.beginPath();
+      g.moveTo(x - 6, t0y); g.lineTo(x + 6, t0y); g.lineTo(x, t0y + 11);
+      g.closePath();
+      g.fillStyle = 'rgba(150,172,205,0.22)'; g.fill();
+      g.strokeStyle = hair(0.40); g.stroke();
     }
     const noteY = ay1 + (mob ? 32 : 46);
     const noteX = (ax0 + lastColX) / 2;
@@ -2019,6 +2019,59 @@ function animateAimc(canvas, out) {
       { id: 'array', x: (ax0 + ax1) / 2, y: (ay0 + ay1) / 2 },
       { id: 'convert', x: (ax0 + ax1) / 2, y: ay1 + 24 },
     ];
+    tgt = ctx;
+    return { A, B };
+  }
+
+  function drawLive(g, st, K, G) {
+    tgt = g;
+    const { mob, cxA, cxB, ax0, ay0, cols, rows, cw, ch, lastColX, firstRowY } = K;
+    const sA = 0.5 + 0.5 * Math.sin(st * 2.0);
+    const sB = 0.5 + 0.5 * Math.sin(st * 2.0 + Math.PI);
+    stackLive(g, G.A, sA);
+    stackLive(g, G.B, sB);
+
+    const sweep = Math.floor(st * 1.6) % rows;
+    const magR = 1, magC = 3;
+    // the row the array is reading this beat
+    {
+      const y = ay0 + sweep * ch + ch / 2;
+      g.strokeStyle = 'rgba(150,200,245,0.78)'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(ax0 - 28, y); g.lineTo(lastColX, y); g.stroke();
+    }
+    for (let r = 0; r < rows; r++) {
+      const live = r === sweep;
+      for (let c = 0; c < cols; c++) {
+        if (r === magR && c === magC) continue;
+        const x = ax0 + c * cw + cw / 2, y = ay0 + r * ch + ch / 2;
+        const k = 0.18 + 0.44 * (live ? 1 : 0.4);
+        g.fillStyle = `rgba(168,196,232,${k})`;
+        g.fillRect(x - 4, y - 10, 8, 20);
+        g.strokeStyle = hair(live ? 0.42 : 0.20); g.lineWidth = 0.8;
+        g.strokeRect(x - 4, y - 10, 8, 20);
+      }
+    }
+    // the magnified crossing: the pair every stored weight is
+    {
+      const x = ax0 + magC * cw + cw / 2, y = ay0 + magR * ch + ch / 2;
+      const live = magR === sweep;
+      const R = Math.min(cw * 0.60, ch * 0.78);
+      g.fillStyle = '#04060b';
+      g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+      g.strokeStyle = hair(0.34); g.setLineDash([3, 4]); g.lineWidth = 1;
+      g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke();
+      g.setLineDash([]);
+      const bw = Math.min(R * 0.42, 15), bh = R * 1.05, gap = R * 0.36;
+      for (const dx of [-gap / 2 - bw / 2, gap / 2 + bw / 2]) {
+        g.fillStyle = `rgba(176,204,240,${live ? 0.70 : 0.50})`;
+        g.fillRect(x + dx - bw / 2, y - bh / 2, bw, bh);
+        g.strokeStyle = hair(live ? 0.55 : 0.36); g.lineWidth = 0.9;
+        g.strokeRect(x + dx - bw / 2, y - bh / 2, bw, bh);
+      }
+      lab('−', x, y + 3, 0.66, 'center', 10);
+      if (!mob) lab('EVERY STORED WEIGHT IS TWO DEVICES · G+ − G−', (ax0 + lastColX) / 2, ay0 - 22, 0.50, 'center', 9);
+    }
+    tgt = ctx;
   }
 
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2029,7 +2082,16 @@ function animateAimc(canvas, out) {
     lastA = now;
     if (!t0) t0 = now;
     const st = still ? 1.2 : (now - t0) / 1000;
-    try { draw(st); } catch (e) {
+    try {
+      paintScene();
+      const K = layout();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(scene, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawLive(ctx, st, K, geo);
+    } catch (e) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(233,236,242,0.92)'; ctx.font = mono(12); ctx.textAlign = 'left';
       ctx.fillText('This drawing could not be made on this device: ' + e.message, 16, 26);
