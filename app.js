@@ -651,20 +651,35 @@ window.addEventListener('keydown', (e) => {
   const canvas = document.getElementById('hero-skin');
   if (!canvas) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ctx = canvas.getContext('2d');
+  /* The surface is the graded photograph multiplied by a brush mask, and the mask
+     fades everywhere, every frame. Done on the CPU that multiply is a full-plate
+     recomposite per frame: measured on a 6x throttled phone, half the frames of a
+     live stroke ran over 33 ms. Chrome cannot take a live canvas as a CSS mask
+     (mask-image wants an image URL, and re-encoding one per frame costs more than
+     the composite it saves), so the multiply goes to the GPU: one texture upload
+     the size of the mask, one quad, per frame. The mask itself stays on a small
+     2D canvas, where the fade and the dabs are cheap. */
+  const GL_OPTS = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' };
+  const gl = canvas.getContext('webgl', GL_OPTS) || canvas.getContext('experimental-webgl', GL_OPTS);
+  const ctx = gl ? null : canvas.getContext('2d');
   const mask = document.createElement('canvas');
   const mctx = mask.getContext('2d');
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   /* the mask runs at a fraction of the canvas: the brush is soft, so its own
-     resolution never shows, and a phone pays a third of the fill cost */
+     resolution never shows, and a phone pays a fifth of the fill cost */
   const MS = fine ? 0.34 : 0.2;
   const CLOSE = fine ? 0.05 : 0.07;
+  const WEIGHT = 0.96;              /* the photograph's weight inside the surface */
   let W = 0, H = 0, dpr = 1, photo = null, raf = 0, life = 0, last = null, visible = true;
-  /* only the part of the surface a stroke has opened is recomposited, so the
-     cost of a smudge is the size of the smudge and not the size of the screen */
+  let target = null, sm = null;
+  let prog = null, photoTex = null, maskTex = null, uni = null, maskAlloc = false;
+  /* the fallback keeps the proven path: a dirty box that accumulates over the
+     stroke, so the canvas stays in step with a mask that fades everywhere */
   const scratch = document.createElement('canvas');
   const sctx = scratch.getContext('2d');
   let dirty = null;
+  const alt = !fine;
+  let odd = 0;
   function markDirty(x, y, r) {
     const x0 = x - r, y0 = y - r, x1 = x + r, y1 = y + r;
     if (!dirty) dirty = { x0, y0, x1, y1 };
@@ -675,7 +690,55 @@ window.addEventListener('keydown', (e) => {
       if (y1 > dirty.y1) dirty.y1 = y1;
     }
   }
-  let target = null, sm = null;
+
+  function initGL() {
+    const vs = 'attribute vec2 p; varying vec2 v; void main() { v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
+    const fs = 'precision mediump float; varying vec2 v; uniform sampler2D photo; uniform sampler2D msk; uniform float k;'
+      + ' void main() { vec4 ph = texture2D(photo, v); float a = texture2D(msk, v).a * k; gl_FragColor = vec4(ph.rgb * a, a); }';
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+    };
+    const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+    if (!v || !f) return false;
+    prog = gl.createProgram();
+    gl.attachShader(prog, v);
+    gl.attachShader(prog, f);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    uni = { photo: gl.getUniformLocation(prog, 'photo'), msk: gl.getUniformLocation(prog, 'msk'), k: gl.getUniformLocation(prog, 'k') };
+    gl.uniform1i(uni.photo, 0);
+    gl.uniform1i(uni.msk, 1);
+    gl.uniform1f(uni.k, WEIGHT);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    const tex = (unit) => {
+      const t = gl.createTexture();
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    photoTex = tex(gl.TEXTURE0);
+    maskTex = tex(gl.TEXTURE1);
+    return true;
+  }
+
+  const glReady = !!gl && initGL();
 
   function fit() {
     const r = canvas.getBoundingClientRect();
@@ -686,6 +749,11 @@ window.addEventListener('keydown', (e) => {
     canvas.height = Math.round(H * dpr);
     mask.width = Math.max(1, Math.round(W * MS));
     mask.height = Math.max(1, Math.round(H * MS));
+    maskAlloc = false;
+    if (glReady) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     return true;
   }
 
@@ -709,6 +777,11 @@ window.addEventListener('keydown', (e) => {
     o.fillStyle = g;
     o.fillRect(0, 0, off.width, off.height);
     photo = off;
+    if (glReady) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, photoTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo);
+    }
   }
 
   /* the brush is built once and blitted: a radial gradient per dab is a
@@ -734,11 +807,23 @@ window.addEventListener('keydown', (e) => {
     mctx.drawImage(brush, mx - mr, my - mr, mr * 2, mr * 2);
   }
 
-  /* on a phone the smudge is composited on every other frame: at thirty hertz
-     an eased brush is still smooth, and it leaves the frame budget to the dust,
-     which is the thing that has to stay fluid under the hand */
-  const alt = !fine;
-  let odd = 0;
+  function draw() {
+    if (!photo) return;
+    if (glReady) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      if (maskAlloc) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mask);
+      else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask); maskAlloc = true; }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      return;
+    }
+  }
+
+  function clear() {
+    if (glReady) gl.clear(gl.COLOR_BUFFER_BIT);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
   function frame(now) {
     raf = 0;
     if (!photo || !visible) return;
@@ -761,7 +846,7 @@ window.addEventListener('keydown', (e) => {
         for (let i = 1; i <= steps; i++) {
           const dx2 = px + (sm.x - px) * (i / steps), dy2 = py + (sm.y - py) * (i / steps);
           dab(dx2, dy2, r);
-          markDirty(dx2, dy2, r * 1.05);
+          if (!glReady) markDirty(dx2, dy2, r * 1.05);
         }
       }
       last = { t: now };
@@ -771,48 +856,53 @@ window.addEventListener('keydown', (e) => {
     mctx.fillRect(0, 0, mask.width, mask.height);
     mctx.globalCompositeOperation = 'source-over';
 
-    odd ^= 1;
-    if (dirty && (!alt || odd)) {
-      const dx = Math.max(0, Math.floor(dirty.x0)), dy = Math.max(0, Math.floor(dirty.y0));
-      const dw = Math.min(W, Math.ceil(dirty.x1)) - dx, dh = Math.min(H, Math.ceil(dirty.y1)) - dy;
-      if (dw > 0 && dh > 0) {
-        const wide = dw >= W * 0.62 && dh >= H * 0.62;
-        if (wide) {
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          /* 'copy' replaces what is under the blit, so the clear is folded into it */
-          ctx.globalCompositeOperation = 'copy';
-          ctx.globalAlpha = 0.96;
-          ctx.drawImage(photo, 0, 0);
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalCompositeOperation = 'destination-in';
-          ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
-          ctx.globalCompositeOperation = 'source-over';
-        } else {
-          const pw = Math.round(dw * dpr), ph = Math.round(dh * dpr);
-          if (scratch.width < pw || scratch.height < ph) {
-            scratch.width = Math.max(scratch.width, pw);
-            scratch.height = Math.max(scratch.height, ph);
+    if (glReady) draw();
+    else {
+      odd ^= 1;
+      if (dirty && (!alt || odd)) {
+        const dx = Math.max(0, Math.floor(dirty.x0)), dy = Math.max(0, Math.floor(dirty.y0));
+        const dw = Math.min(W, Math.ceil(dirty.x1)) - dx, dh = Math.min(H, Math.ceil(dirty.y1)) - dy;
+        if (dw > 0 && dh > 0) {
+          const wide = dw >= W * 0.62 && dh >= H * 0.62;
+          if (wide) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            /* 'copy' replaces what is under the blit, so the clear is folded into it */
+            ctx.globalCompositeOperation = 'copy';
+            ctx.globalAlpha = 0.96;
+            ctx.drawImage(photo, 0, 0);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'source-over';
+          } else {
+            const pw = Math.round(dw * dpr), ph = Math.round(dh * dpr);
+            if (scratch.width < pw || scratch.height < ph) {
+              scratch.width = Math.max(scratch.width, pw);
+              scratch.height = Math.max(scratch.height, ph);
+            }
+            sctx.setTransform(1, 0, 0, 1, 0, 0);
+            sctx.clearRect(0, 0, scratch.width, scratch.height);
+            sctx.globalCompositeOperation = 'source-over';
+            sctx.globalAlpha = 0.96;
+            sctx.drawImage(photo, dx * dpr, dy * dpr, pw, ph, 0, 0, pw, ph);
+            sctx.globalAlpha = 1;
+            sctx.globalCompositeOperation = 'destination-in';
+            sctx.drawImage(mask, dx * MS, dy * MS, dw * MS, dh * MS, 0, 0, pw, ph);
+            sctx.globalCompositeOperation = 'source-over';
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(dx * dpr, dy * dpr, pw, ph);
+            ctx.drawImage(scratch, 0, 0, pw, ph, dx * dpr, dy * dpr, pw, ph);
           }
-          sctx.setTransform(1, 0, 0, 1, 0, 0);
-          sctx.clearRect(0, 0, scratch.width, scratch.height);
-          sctx.globalCompositeOperation = 'source-over';
-          sctx.globalAlpha = 0.96;
-          sctx.drawImage(photo, dx * dpr, dy * dpr, pw, ph, 0, 0, pw, ph);
-          sctx.globalAlpha = 1;
-          sctx.globalCompositeOperation = 'destination-in';
-          sctx.drawImage(mask, dx * MS, dy * MS, dw * MS, dh * MS, 0, 0, pw, ph);
-          sctx.globalCompositeOperation = 'source-over';
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(dx * dpr, dy * dpr, pw, ph);
-          ctx.drawImage(scratch, 0, 0, pw, ph, dx * dpr, dy * dpr, pw, ph);
         }
       }
+
+
     }
 
     life -= 1;
     if (life > 0) raf = requestAnimationFrame(frame);
-    else { ctx.clearRect(0, 0, canvas.width, canvas.height); dirty = null; }
+    else { clear(); dirty = null; }
   }
 
   const host = canvas.parentElement;
@@ -851,6 +941,8 @@ window.addEventListener('keydown', (e) => {
     clearTimeout(rt);
     rt = setTimeout(() => { if (fit() && source) prepare(source); }, 180);
   });
+  /* a lost context is not a broken page: the surface simply stops coming up */
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (raf) { cancelAnimationFrame(raf); raf = 0; } }, false);
   /* the concealed photograph is a swap, not a fixture: one real NASA frame
      per option, each public domain, each credited in assets/CREDITS.md. The
      surface, the falloff and the cost are identical whichever is chosen. */
