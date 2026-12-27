@@ -140,7 +140,15 @@ html, body {
 
 /* nothing scrolls sideways: the real causes are fixed at the source (see
    .wrap, .menu, .letter-card, .quote) and this is only the belt to that brace */
-html { overflow-x: clip; scrollbar-gutter: stable; }
+html {
+  overflow-x: clip;
+  scrollbar-gutter: stable;
+  /* the page's own bar, in the page's own register. A default light track down
+     the side of a black page is the first thing a laptop shows that a phone
+     never does. Thin, and it takes the ink rather than the chrome. */
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--h) 18% 62% / 0.26) transparent;
+}
 body { overflow-x: clip; }
 
 /* the page holds still while a letter is open. A modal over a moving page is a
