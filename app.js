@@ -458,6 +458,7 @@ function letterOpen(i, from) {
     .join('')}<p class="sig">${L.sig}</p>`;
   letterReturn = from || document.activeElement;
   modal.inert = false;
+  document.documentElement.classList.add('is-letter');
   modal.classList.add('is-open');
   modalBody.scrollTop = 0;
   letterEdges();
@@ -476,6 +477,7 @@ modalBody.addEventListener('scroll', letterEdges, { passive: true });
 function letterClose() {
   if (!modal.classList.contains('is-open')) return;
   modal.classList.remove('is-open');
+  document.documentElement.classList.remove('is-letter');
   const back = letterReturn;
   letterReturn = null;
   modal.inert = true;

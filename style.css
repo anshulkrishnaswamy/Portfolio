@@ -140,8 +140,14 @@ html, body {
 
 /* nothing scrolls sideways: the real causes are fixed at the source (see
    .wrap, .menu, .letter-card, .quote) and this is only the belt to that brace */
-html { overflow-x: clip; }
+html { overflow-x: clip; scrollbar-gutter: stable; }
 body { overflow-x: clip; }
+
+/* the page holds still while a letter is open. A modal over a moving page is a
+   page that scrolls under your thumb, and the letter's blur sits over the whole
+   screen, so every frame of that scroll would re-blur the screen behind it. The
+   gutter is reserved above so hiding the scrollbar cannot shift the page. */
+html.is-letter { overflow: hidden; }
 
 /* the focus ring is a right, not a decoration: it survives every hover,
    every reset and every component rule below */
@@ -719,6 +725,8 @@ html.is-ready .plate canvas { opacity: 1; }
 .letter {
   position: fixed;
   inset: 0;
+  /* a finger on the scrim does not drag the page behind it */
+  touch-action: none;
   z-index: 60;
   display: grid;
   place-items: center;
@@ -734,6 +742,7 @@ html.is-ready .plate canvas { opacity: 1; }
 .letter.is-open { opacity: 1; visibility: visible; transition: opacity var(--dur-3) var(--ease-out), visibility 0s; }
 .letter-card {
   width: min(760px, 100%);
+  touch-action: pan-y;
   max-height: min(78dvh, 760px);
   overflow-y: auto;
   /* the fade is a mask on the scrollport, so it holds at the edge however the
