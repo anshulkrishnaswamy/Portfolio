@@ -97,12 +97,21 @@ function plate(canvas, variants, onPick) {
   function paint() {
     const v = pick();
     cur = v;
-    if (canvas.width !== v.W || canvas.height !== v.H) {
-      canvas.width = v.W;
-      canvas.height = v.H;
+    /* the plate is drawn in its own units, but the buffer is device pixels: a
+       400-unit drawing stretched across a 350 pt box on a 2x or 3x screen was
+       being resampled up, and a schematic that is resampled up reads soft no
+       matter how bright the ink is. Cap at 1.5, not 2: on the throttled phone
+       profile a 2x buffer across all the plates costs the drag its sixty and
+       settles at thirty, and the drag is the thing the phone is here for. At
+       1.5 the strokes are clean and the drag still holds its frame. */
+    const d = Math.min(1.5, Math.max(1, Math.round((window.devicePixelRatio || 1) * 10) / 10));
+    const bw = Math.round(v.W * d), bh = Math.round(v.H * d);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
     }
     canvas.style.aspectRatio = v.W + ' / ' + v.H;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, v.W, v.H);
     try {
       v.draw(ctx, v.W, v.H);
