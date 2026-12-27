@@ -718,6 +718,10 @@ html.is-ready .plate canvas { opacity: 1; }
   /* the quotation mark hangs in the margin, outside the text it opens */
   hanging-punctuation: first last;
 }
+/* no body copy ends on a single word where the engine can help it: the lede
+   already asks, and the role lines, the quotes and the letters ask here */
+.cred, .quote, .letter-card p { text-wrap: pretty; }
+
 .quote::before { content: "\201C"; display: inline; margin-left: -0.42em; }
 .quote::after { content: "\201D"; }
 
