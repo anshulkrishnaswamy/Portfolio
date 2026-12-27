@@ -7,8 +7,9 @@ set -e
 cd "$(dirname "$0")"
 for f in style.css sections.js app.js dust.js; do
   if [ "$f" = style.css ]; then
-    # the stylesheet's token also covers the images it points at, so a new photo busts too
-    h=$( { cat style.css; for a in assets/*.jpg; do sha256sum "$a"; done; } | sha256sum | cut -c1-10 )
+    # the stylesheet's token also covers the images it points at, so a new photo or a new
+    # texture tile busts too
+    h=$( { cat style.css; for a in assets/*.jpg assets/*.png; do sha256sum "$a"; done; } | sha256sum | cut -c1-10 )
   else
     h=$(sha256sum "$f" | cut -c1-10)
   fi

@@ -193,6 +193,9 @@
   let lastPts = null, lastN = 0, lastKind = 'word';
   let held = false;
   let ptr = { x: 0, y: 0, on: false };
+  /* the mark's geometry, carried in document space so a frame never has to ask
+     the layout engine where anything is */
+  let curTop = 0, curBottom = 0, boxDocX = 0, boxDocY = 0, geoAt = 0;
   let calm = 0;
   let lastPaint = -1e9;
 
@@ -305,11 +308,26 @@
     morphing = animate;
   }
 
+  /* read the mark's geometry once and keep it in document space: the rect is a
+     viewport fact that changes every frame the page scrolls, but the element's
+     place in the document does not, so the scroll offset is all a frame needs */
+  function measure() {
+    if (!cur || !box) return;
+    const r = cur.getBoundingClientRect();
+    curTop = r.top + window.scrollY;
+    curBottom = r.bottom + window.scrollY;
+    const nb = boxFor(cur, box.w, box.h, cur.dataset.dustKind || (box.w > 200 ? 'motif' : 'word'));
+    box.x = nb.x; box.y = nb.y;
+    boxDocX = nb.x; boxDocY = nb.y + window.scrollY;
+  }
+
   function setMark(el, pts, n, kind, animate) {
     if (pts) { lastPts = pts; lastN = Math.min(n, FORM); lastKind = kind; }
     else { n = lastN || FORM; kind = lastKind || kind; }
     cur = el;
     box = boxFor(el, kind === 'motif' ? 306 : 150, kind === 'motif' ? 152 : 26, kind);
+    geoAt = 0;
+    measure();
     applyOffsets(pts, Math.min(n, FORM), box, !!animate);
     if (!well.has) {
       well.x = well.gx = box.x + box.w / 2;
@@ -326,10 +344,12 @@
 
   function frame(now) {
     raf = 0;
-    /* a phone spends its budget once. The field is a drift, and every frame of it
-       is a full-width layer commit, so on a coarse pointer it runs at 30 and the
-       eye reads the same drift. */
-    if (coarse && now - lastPaint < 30) { raf = requestAnimationFrame(frame); return; }
+    /* a finger on the glass is the one time the field has to keep up with the
+       hand, so a gesture and a shape change run at display rate. At rest the
+       field is a slow drift and the eye reads the same motion at 25 frames,
+       which is where a phone can afford it. */
+    const live_gesture = held || morphing;
+    if (coarse && !live_gesture && now - lastPaint < 40) { raf = requestAnimationFrame(frame); return; }
     lastPaint = now;
     const dt = last ? Math.min(48, now - last) : 16;
     last = now;
@@ -344,13 +364,15 @@
     const m = morphing ? Math.min(1, (now - morphFrom) / MORPH) : 1;
     const me = 1 - Math.pow(1 - m, 3);
 
-    /* the mark stays with its heading while the page scrolls */
+    /* the mark stays with its heading while the page scrolls, without asking
+       for a layout: translate the document-space geometry by the scroll offset,
+       and re-read it twice a second to absorb a reveal or an image that lands */
     if (cur) {
-      const r = cur.getBoundingClientRect();
-      if (r.bottom < -160 || r.top > H + 160) { cur = null; }
+      const sy = window.scrollY;
+      if (curBottom - sy < -160 || curTop - sy > H + 160) { cur = null; }
       else {
-        const nb = boxFor(cur, box.w, box.h, cur.dataset.dustKind || (box.w > 200 ? 'motif' : 'word'));
-        box.x = nb.x; box.y = nb.y;
+        if (now > geoAt) { geoAt = now + 500; measure(); }
+        box.x = boxDocX; box.y = boxDocY - sy;
       }
     }
 
