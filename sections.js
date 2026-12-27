@@ -1523,6 +1523,32 @@ function flySkopos(canvas, out) {
     return true;
   }
 
+  /* The frame should be the drawing, not the rectangle it was cut from. On a phone
+     the site's rectangle left a third of the plate empty on the right, so a narrow
+     viewport fits the surface itself (sampled at its real heights) plus the pass
+     endpoints the aircraft flies between. Cached per camera pose. */
+  let fitKey = '', fitBox = null;
+  function fitBounds(SITE) {
+    const key = W + 'x' + H + '|' + yaw.toFixed(4) + '|' + pitch.toFixed(4);
+    if (key === fitKey) return fitBox;
+    let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+    const add = (q) => {
+      if (q[0] < mnx) mnx = q[0]; if (q[0] > mxx) mxx = q[0];
+      if (q[1] < mny) mny = q[1]; if (q[1] > mxy) mxy = q[1];
+    };
+    for (let j = 0; j < SITE.ny; j += 3) {
+      for (let i = 0; i < SITE.nx; i += 3) {
+        const z = SITE.Z(i, j);
+        if (z == null) continue;
+        add(rot([i * SITE.step, j * SITE.step, z]));
+      }
+    }
+    /* the aircraft flies above the surface; the top padding is its headroom, so the
+       frame itself is the scanned surface */
+    fitKey = key; fitBox = { mnx, mxx, mny, mxy };
+    return fitBox;
+  }
+
   function paint(now) {
     if (!size()) return;
     const SITE = siteData();
@@ -1530,12 +1556,17 @@ function flySkopos(canvas, out) {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#04060b'; ctx.fillRect(0, 0, W, H);
 
-    // camera: fit the site and the aircraft envelope into the frame
-    const corners = [];
-    [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
-    let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
-    corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
-    const padT = mobile ? 54 : 62, padB = mobile ? 88 : 96, padX = mobile ? 12 : 30;
+    // camera: fit the drawing and the aircraft envelope into the frame
+    let mnx, mxx, mny, mxy;
+    if (mobile) {
+      ({ mnx, mxx, mny, mxy } = fitBounds(SITE));
+    } else {
+      const corners = [];
+      [[0, 0], [SITE.w, 0], [0, SITE.h], [SITE.w, SITE.h]].forEach(([x, y]) => [0, 37].forEach((z) => corners.push(rot([x, y, z]))));
+      mnx = 1e9; mxx = -1e9; mny = 1e9; mxy = -1e9;
+      corners.forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); });
+    }
+    const padT = mobile ? 54 : 62, padB = mobile ? 110 : 96, padX = mobile ? 12 : 30;
     const S = Math.min((W - padX * 2) / (mxx - mnx), (H - padT - padB) / (mxy - mny));
     const ox = (W - (mxx - mnx) * S) / 2 - mnx * S;
     const oy = padT + (H - padT - padB - (mxy - mny) * S) / 2 - mny * S;
