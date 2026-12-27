@@ -1493,11 +1493,14 @@ function flySkopos(canvas, out) {
   const STILL = 0.62;
   let W = 1200, H = 660, yaw = 0.38, pitch = 0.52, drag = null, last = 0;
   let mission = STILL, propPhase = 0;
-  /* the mesh lives in a layer of its own: see drawMesh */
+  /* two layers under the moving parts: the mesh (see drawMesh) and the legend
+     furniture, which only changes when the pass that is flying changes */
   const mesh = document.createElement('canvas');
   const mctx = mesh.getContext('2d');
+  const base = document.createElement('canvas');
+  const bctx = base.getContext('2d');
   const maskPrev = new Uint8Array(mask.length);
-  let meshKey = '';
+  let meshKey = '', baseKey = '', dpr = 1;
 
   const rot = (p) => {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -1506,12 +1509,17 @@ function flySkopos(canvas, out) {
     return [x1, y1 * cp - p[2] * sp, y1 * sp + p[2] * cp];
   };
 
+  /* drawn at device resolution, capped at 1.5: at 2.0 a throttled phone loses
+     frames, and 1.5 already removes the upscale that made the cells soft */
   function size() {
     const r = canvas.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
     if (!w || !h) return false;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    W = canvas.width; H = canvas.height;
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+    W = w; H = h;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return true;
   }
 
@@ -1544,21 +1552,24 @@ function flySkopos(canvas, out) {
        and the aircraft on top of it. */
     let changed = false;
     for (let k = 0; k < mask.length; k++) if (mask[k] !== maskPrev[k]) { changed = true; break; }
-    const camKey = W + 'x' + H + '|' + yaw.toFixed(4) + '|' + pitch.toFixed(4);
+    /* the legend is composited into the mesh layer, not blitted over it each frame:
+       one blit per frame is what keeps this at the phone's frame budget */
+    if (paintBase(st.k, mobile)) meshKey = '';
+    const camKey = W + 'x' + H + '@' + dpr + '|' + yaw.toFixed(4) + '|' + pitch.toFixed(4);
     if (camKey !== meshKey) {
-      mesh.width = W; mesh.height = H;
-      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mesh.width = Math.round(W * dpr); mesh.height = Math.round(H * dpr);
+      mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.clearRect(0, 0, W, H);
       mctx.fillStyle = '#04060b'; mctx.fillRect(0, 0, W, H);
       drawMesh(mctx, null, P, SITE);
+      mctx.drawImage(base, 0, 0, W, H);
       meshKey = camKey;
       maskPrev.set(mask);
     } else if (changed) {
       drawMesh(mctx, maskPrev, P, SITE);
       maskPrev.set(mask);
     }
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(mesh, 0, 0);
+    ctx.drawImage(mesh, 0, 0, W, H);
 
     // the pass tracks, and the one that is flying now
     SKOPOS_PASSES.forEach((p, k) => {
@@ -1672,24 +1683,37 @@ function flySkopos(canvas, out) {
     ctx.stroke();
     ctx.fillText(LABEL, alx, aly);
 
-    // legend: the five passes, the flying one lit
+  }
+
+  /* the legend is furniture, not motion: it repaints when the flying pass changes,
+     and reports whether it did */
+  function paintBase(activeK, mobile) {
+    const key = W + 'x' + H + '@' + dpr + '|' + activeK;
+    if (key === baseKey) return false;
+    base.width = Math.round(W * dpr); base.height = Math.round(H * dpr);
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.clearRect(0, 0, W, H);
+    bctx.font = MONO(mobile ? 8.5 : 9.5);
+    bctx.textAlign = 'left';
     const lx = mobile ? 14 : 26;
     let ly = H - (mobile ? 88 : 100);
-    ctx.fillStyle = 'rgba(233,236,242,0.42)';
-    ctx.fillText('FIVE PASSES', lx, ly - 14);
+    bctx.fillStyle = 'rgba(233,236,242,0.42)';
+    bctx.fillText('FIVE PASSES', lx, ly - 14);
     SKOPOS_PASSES.forEach((p, k) => {
-      const active = k === st.k;
-      ctx.strokeStyle = active ? 'rgba(190,220,255,0.9)' : 'rgba(150,182,222,0.26)';
-      ctx.lineWidth = active ? 1.8 : 1;
-      ctx.setLineDash(p.kind === 'nadir' ? [] : [5, 4]);
-      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 20, ly); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = active ? 'rgba(233,236,242,0.85)' : 'rgba(233,236,242,0.40)';
-      ctx.fillText(`${k + 1} · ${p.label}`, lx + 27, ly + 3);
+      const active = k === activeK;
+      bctx.strokeStyle = active ? 'rgba(190,220,255,0.9)' : 'rgba(150,182,222,0.26)';
+      bctx.lineWidth = active ? 1.8 : 1;
+      bctx.setLineDash(p.kind === 'nadir' ? [] : [5, 4]);
+      bctx.beginPath(); bctx.moveTo(lx, ly); bctx.lineTo(lx + 20, ly); bctx.stroke();
+      bctx.setLineDash([]);
+      bctx.fillStyle = active ? 'rgba(233,236,242,0.85)' : 'rgba(233,236,242,0.40)';
+      bctx.fillText(`${k + 1} · ${p.label}`, lx + 27, ly + 3);
       ly += mobile ? 14 : 16;
     });
-    ctx.fillStyle = 'rgba(233,236,242,0.30)';
-    ctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
+    bctx.fillStyle = 'rgba(233,236,242,0.30)';
+    bctx.fillText('PASS HEIGHTS COMPRESSED TO FIT THE SITE', lx, H - (mobile ? 10 : 12));
+    baseKey = key;
+    return true;
   }
 
   let running = false, lastPaint = -1e9;
